@@ -1,0 +1,240 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#154c40">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="文具戦線">
+<title>つくえの文具戦線</title>
+<link rel="stylesheet" href="css/game.css">
+</head>
+<body>
+
+<!-- タイトル画面 -->
+<section id="title" class="screen">
+  <div class="parade" id="parade" aria-hidden="true"></div>
+  <h1>つくえの<br>文具戦線</h1>
+  <p>夜の机に、よごれ軍団がやってきた。<br>文房具たちを呼び出して、ゴミ箱の砦を落とそう。</p>
+  <div class="row">
+    <button id="btnStart" class="primary">パスワードで入る</button>
+    <button id="btnNew" class="primary">はじめての人（新しく作る）</button>
+    <button id="btnLeave" hidden>ほかの人に代わる</button>
+    <button id="titleSave" class="saveBtn" hidden>セーブ・ロード</button>
+    <button id="titleAdmin" class="adminBtn" hidden>管理者モード</button>
+  </div>
+</section>
+
+<!-- 準備画面（ステージ・編成・ガチャ） -->
+<section id="prep" class="screen" hidden>
+  <header class="prepHead">
+    <button id="btnTitle">タイトルへ</button>
+    <nav id="tabs">
+      <button data-tab="stage">ステージ</button>
+      <button data-tab="team">編成・強化</button>
+      <button data-tab="shop">設備・アイテム</button>
+      <button data-tab="drawer">ガチャ</button>
+      <button data-tab="duel">2人対戦</button>
+    </nav>
+    <p>シール <b id="stickers">0</b> 枚</p>
+    <button class="musicBtn"></button>
+    <button class="saveBtn">セーブ</button>
+    <button class="adminBtn">管理者</button>
+  </header>
+
+  <div id="tab-stage" class="sheet">
+    <div id="chapters"></div>
+    <div id="stageInfo"></div>
+  </div>
+
+  <div id="tab-team" class="sheet" hidden>
+    <h2>出撃メンバー <small id="teamCount"></small></h2>
+    <div id="slots"></div>
+    <div class="evoBar"><p id="evoBar"></p><button id="btnEvolve" class="primary">進化</button></div>
+    <h2>文具ずかん <small>属性でしぼりこみ</small></h2>
+    <div id="rankFilter"></div>
+    <div class="finder"><label><input id="ownedOnly" type="checkbox" checked> 仲間だけ見る</label><label>名前でさがす <input id="findUnit" type="search" placeholder="例：忍者"></label></div>
+    <div id="typeFilter"></div>
+    <button class="typeBtn">属性表を見る</button>
+    <div id="unitList"></div>
+    <button id="btnReset" class="quiet">記録を最初からにする</button>
+  </div>
+
+  <div id="tab-shop" class="sheet" hidden>
+    <div><h2>机の設備 <small>どの戦闘でもずっと効きます</small></h2><div id="upList"></div></div>
+    <div><h2>戦闘用アイテム <small>戦闘中に使うと1つ減ります</small></h2><div id="itemList"></div></div>
+  </div>
+
+  <div id="tab-drawer" class="sheet" hidden>
+    <div id="gachaEvent" hidden></div>
+    <div id="limited"></div>
+    <div class="gacha">
+      <div class="chest" id="chest" aria-hidden="true"><i></i><i></i><i></i></div>
+      <div>
+        <h2>ひきだしガチャ <small>ランクを選べます</small></h2>
+        <div id="gachaRanks"></div>
+        <p><strong id="gachaNote"></strong><br>新しい文具は仲間になり、すでにいる文具ならレベルが1上がる。</p>
+        <div class="row left">
+          <button id="btnPull1" class="primary"></button>
+          <button id="btnPull10" class="primary"></button>
+          <button id="btnPullS" class="ultra"></button>
+        </div>
+        <p id="pullNote" class="note"></p>
+        <table id="rates"></table>
+      </div>
+    </div>
+    <div id="pulled" aria-live="polite"></div>
+  </div>
+
+  <div id="tab-duel" class="sheet" hidden><div id="duelBox"></div></div>
+</section>
+
+<!-- 戦闘画面 -->
+<section id="battle" class="screen" hidden>
+  <div class="hud">
+    <div class="hp"><span id="meLabel">ペン立て</span><i><b id="hpMe"></b></i><em id="hpMeNum"></em></div>
+    <div class="hudBtns">
+      <button id="btnSpeed" aria-label="ゲームの速さ">1倍速</button>
+      <button class="musicBtn"></button>
+      <button id="btnMute">音 オン</button>
+      <button class="typeBtn">属性表</button>
+      <button id="btnTags">味方の札 オン</button>
+      <button id="btnAdmin" class="adminBtn">管理者</button>
+      <button id="btnPause">一時停止</button>
+    </div>
+    <div class="hp foe"><em id="hpFoeNum"></em><i><b id="hpFoe"></b></i><span id="foeLabel">ゴミ箱の砦</span></div>
+  </div>
+  <div class="field">
+    <canvas id="view" aria-label="戦場。押した場所にデスクライトが動き、なぞると横に移動します"></canvas>
+    <div id="items"></div>
+    <p id="buffs"></p>
+    <p id="tip"></p>
+    <b id="duelClock"></b>
+    <button id="btnFollow" hidden>前線を追う</button>
+    <div id="pop" hidden>
+      <h2 id="popTitle"></h2>
+      <p id="popText"></p>
+      <div class="row" id="popBtns"></div>
+    </div>
+  </div>
+  <div class="deck" id="deck1">
+    <button id="btnNote" class="side"><strong>ノート <span id="noteLv"></span></strong><span id="noteCost"></span><kbd>Q</kbd></button>
+    <div class="middle">
+      <div class="idea"><span>ひらめき</span><i><b id="ideaBar"></b></i><em id="ideaNum"></em></div>
+      <div id="cards"></div>
+    </div>
+    <button id="btnWeight" class="side"><strong>ぶんちん</strong><span id="weightTxt"></span><kbd>Space</kbd></button>
+  </div>
+  <!-- 同じ画面で2人対戦をするときの、右の人の手札 -->
+  <div class="deck" id="deck2" hidden>
+    <button id="btnNote2" class="side"><strong>ノート <span id="noteLv2"></span></strong><span id="noteCost2"></span><kbd></kbd></button>
+    <div class="middle">
+      <div class="idea"><span>ひらめき</span><i><b id="ideaBar2"></b></i><em id="ideaNum2"></em></div>
+      <div id="cards2"></div>
+    </div>
+    <button id="btnWeight2" class="side"><strong>ぶんちん</strong><span id="weightTxt2"></span><kbd></kbd></button>
+  </div>
+</section>
+
+<!-- 属性表 -->
+<dialog id="types" aria-labelledby="typesTitle">
+  <header><h2 id="typesTitle">属性表</h2><button id="typesClose" class="primary">閉じる</button></header>
+  <p class="note">とくい＝与えるダメージ1.8倍　ガード＝受けるダメージ半分　うすい絵＝まだ仲間にいない文具　★＝その属性だけに効く専用効果を持つ　戦闘中の味方の札は、色ぬり＝とくい、白ぬき＝ガード</p>
+  <div id="typeRows"></div>
+</dialog>
+
+<!-- セーブ画面 -->
+<dialog id="saves" aria-labelledby="savesTitle">
+  <h2 id="savesTitle">セーブ・ロード</h2>
+  <p id="nowSave"></p>
+  <p class="note">進み具合は自動でも保存されています。枠は、好きな場面を残しておくためのものです（この端末の中だけに残ります）。</p>
+  <div id="slotList"></div>
+  <h3>ファイルで保存（別のパソコンにも移せます）</h3>
+  <div class="row"><button id="saveOut">ファイルに書き出す</button><button id="saveIn">ファイルから読み込む</button></div>
+  <input id="saveFile" type="file" accept=".json,application/json" hidden>
+  <p id="saveMsg" role="status"></p>
+  <button id="saveClose">閉じる</button>
+</dialog>
+
+<!-- 進化 -->
+<dialog id="evolve" aria-labelledby="evoTitle">
+  <header><h2 id="evoTitle">進化</h2><p id="evoMedals"></p><button id="evoClose">閉じる</button></header>
+  <div id="evoMain"></div>
+  <h3>文具をえらぶ</h3>
+  <div id="evoList"></div>
+</dialog>
+
+<!-- お話（授業中ストーリー） -->
+<dialog id="talk" aria-labelledby="talkName">
+  <div id="talkFace"></div>
+  <div class="talkBody"><strong id="talkName"></strong><p id="talkText" aria-live="polite"></p>
+    <div class="row"><small id="talkNo"></small><button id="talkSkip">とばす</button><button id="talkNext" class="primary">つぎへ</button></div>
+  </div>
+</dialog>
+
+<!-- パスワードで入る・新しく作る -->
+<dialog id="enter" aria-labelledby="enterTitle">
+  <h2 id="enterTitle"></h2>
+  <p id="enterText"></p>
+  <form id="enterForm">
+    <label for="enterPass">パスワード</label>
+    <input id="enterPass" type="password" maxlength="40">
+    <div id="againBox" hidden><label for="enterPass2">もう一度、同じパスワード</label><input id="enterPass2" type="password" maxlength="40" autocomplete="new-password"></div>
+    <label class="tick"><input id="enterShow" type="checkbox">文字を見せる</label>
+    <label class="tick" id="oldBox" hidden><input id="oldUse" type="checkbox" checked><span id="oldText"></span></label>
+    <p id="enterMsg" role="status"></p>
+    <div class="row"><button id="enterGo" class="primary"></button><button type="button" id="enterClose">やめる</button></div>
+  </form>
+  <p id="enterCare" class="note" hidden>忘れると入れなくなるので、紙に書いておいてください。メールや買い物など、ほかで使っているパスワードは使わないでください。</p>
+  <p id="enterWeb" class="note" hidden>インターネット版の記録は、このブラウザの中だけに残ります。ほかの端末や家のパソコンの記録は、新しく作ってから「セーブ」の「ファイルから読み込む」で移せます。</p>
+  <button id="enterSwap" class="quiet"></button>
+</dialog>
+
+<!-- 管理者モード -->
+<dialog id="admin" aria-labelledby="adminTitle">
+  <h2 id="adminTitle">管理者モード</h2>
+  <form id="adminLock">
+    <label for="adminPass">パスワード</label>
+    <input id="adminPass" type="password" inputmode="numeric" autocomplete="off">
+    <div class="row"><button class="primary">入る</button><button type="button" id="adminClose">やめる</button></div>
+  </form>
+  <div id="adminPanel" hidden>
+    <div id="adminCall" hidden>
+      <div class="callHead"><button id="callClose" class="primary">閉じて戦いにもどる</button></div>
+      <h3>呼ぶ数と場所</h3>
+      <div class="row pick" id="callCount"></div>
+      <div class="row pick" id="callPlace"></div>
+      <h3>ボスを呼ぶ</h3>
+      <div class="callList" id="callBoss"></div>
+      <h3>敵を呼ぶ</h3>
+      <div class="callList" id="callFoes"></div>
+    </div>
+    <div id="adminHome">
+    <h3>シールをもらう</h3>
+    <div class="row"><button data-gift="100">+100</button><button data-gift="1000">+1000</button><button data-gift="10000">+10000</button></div>
+    <h3>敵の強さ（ごほうびのシールも同じ倍率）</h3>
+    <div class="row" id="foeModes"></div>
+    <h3>ガチャのイベント</h3>
+    <div class="row" id="gachaModes"></div>
+    <h3>まとめて開放</h3>
+    <div class="row"><button id="adminStages">全ステージ</button><button id="adminUnits">全文具</button><button id="adminLevels">文具を最大Lv</button><button id="adminUps">設備を最大Lv</button><button id="adminMedals">メダル+50・金+10</button><button id="adminThird">全員を第三形態</button><button id="adminItems">アイテム+10</button><button id="adminEvents">全イベント・全限定</button></div>
+    </div>
+    <div class="row end"><button id="adminClose2" class="primary">閉じる</button><button id="adminOut">管理者モードを終える</button></div>
+  </div>
+  <p id="adminMsg" role="status"></p>
+</dialog>
+
+<script src="js/data.js"></script>
+<script src="js/engine.js"></script>
+<script src="js/versus.js"></script>
+<script src="js/sprites.js"></script>
+<script src="js/crowd.js"></script>
+<script src="js/sound.js"></script>
+<script src="js/story.js"></script>
+<script src="js/main.js"></script>
+<script src="js/evolve.js"></script>
+<script src="js/duel.js"></script>
+<script src="js/account.js"></script>
+</body>
+</html>
