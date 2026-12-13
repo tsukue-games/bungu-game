@@ -240,10 +240,13 @@
     <label class="tick"><input id="worldDouble" type="checkbox">ステージでもらえるシールを2倍にする</label>
   </div>
   <div class="row"><button id="worldGo" class="primary">全員に始める</button><button id="worldEnd">終わらせる</button></div>
-  <h3>シールを送る</h3>
+  <h3>シール（ゲームのコイン）を送る</h3>
+  <p class="note">はじめに、送る数を決めます。</p>
   <div class="row"><button data-send="100">100</button><button data-send="1000">1000</button><button data-send="10000">10000</button><input id="giftN" inputmode="numeric" value="100" aria-label="送るシールの数"><span>枚</span></div>
-  <div class="row"><button id="giftAll" class="primary">全員に送る</button></div>
-  <h3>1人に送る <small id="peopleCount"></small></h3>
+  <div class="row"><button id="giftAll" class="primary">全員に一斉に送る</button></div>
+  <h3>パスワードで1人に送る</h3>
+  <form id="giftForm" class="row" autocomplete="off"><input id="giftPass" type="password" maxlength="40" autocomplete="off" placeholder="相手のパスワード" aria-label="相手のパスワード"><button class="primary">この人に送る</button><label class="tick"><input id="giftShow" type="checkbox">文字を見せる</label></form>
+  <h3>番号で1人に送る <small id="peopleCount"></small></h3>
   <p class="note">番号は、その人のタイトル画面に「あなたの番号」として出ています。</p>
   <div id="people"></div>
 </dialog>
