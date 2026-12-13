@@ -24,6 +24,7 @@
     <button id="titleSave" class="saveBtn" hidden>セーブ・ロード</button>
     <button id="titleAdmin" class="adminBtn" hidden>管理者モード</button>
   </div>
+  <p id="myNo" class="note"></p>
 </section>
 
 <!-- 準備画面（ステージ・編成・ガチャ） -->
@@ -41,6 +42,7 @@
     <button class="musicBtn"></button>
     <button class="saveBtn">セーブ</button>
     <button class="adminBtn">管理者</button>
+    <button id="btnBoss" hidden>運営</button>
   </header>
 
   <div id="tab-stage" class="sheet">
@@ -225,6 +227,28 @@
   <p id="adminMsg" role="status"></p>
 </dialog>
 
+<!-- 運営の画面（運営のアカウントだけに出る） -->
+<dialog id="boss" aria-labelledby="bossTitle">
+  <header><h2 id="bossTitle">運営</h2><button id="bossClose" class="primary">閉じる</button></header>
+  <p id="bossMsg" role="status"></p>
+  <h3>全員にイベントを起こす</h3>
+  <p id="worldNow" class="note"></p>
+  <div class="worldForm">
+    <label>ガチャのイベント<select id="worldGacha"></select></label>
+    <label>季節のイベント<select id="worldSeason"></select></label>
+    <label>長さ<select id="worldHours"></select></label>
+    <label class="tick"><input id="worldDouble" type="checkbox">ステージでもらえるシールを2倍にする</label>
+  </div>
+  <div class="row"><button id="worldGo" class="primary">全員に始める</button><button id="worldEnd">終わらせる</button></div>
+  <h3>シールを送る</h3>
+  <div class="row"><button data-send="100">100</button><button data-send="1000">1000</button><button data-send="10000">10000</button><input id="giftN" inputmode="numeric" value="100" aria-label="送るシールの数"><span>枚</span></div>
+  <div class="row"><button id="giftAll" class="primary">全員に送る</button></div>
+  <h3>1人に送る <small id="peopleCount"></small></h3>
+  <p class="note">番号は、その人のタイトル画面に「あなたの番号」として出ています。</p>
+  <div id="people"></div>
+</dialog>
+<p id="notice" role="status" hidden></p>
+
 <script src="js/data.js"></script>
 <script src="js/engine.js"></script>
 <script src="js/versus.js"></script>
@@ -235,6 +259,7 @@
 <script src="js/main.js"></script>
 <script src="js/evolve.js"></script>
 <script src="js/duel.js"></script>
+<script src="js/boss.js"></script>
 <script src="js/account.js"></script>
 </body>
 </html>
