@@ -9,6 +9,7 @@ const unitMap = new Map(UNITS.map(u => [u.id, u])), unitOf = id => unitMap.get(i
 /* ---------- セーブデータ（ブラウザの localStorage に保存） ---------- */
 const SAVE_KEY = 'bungu-sensen-v2', OLD_KEY = 'bungu-sensen-v1';
 const newSave = () => ({ cleared: 0, stickers: 0, levels: {}, owned: [], team: [], pulls: 0, foe: 1, allEvents: false, gachaEvent: '',
+  giftNo: 0,                                           // 最後に受け取った贈り物の番号（boss.js）
   story: 0, medals: 0, gold: 0, third: [],             // 授業中ストーリーの進み・進化メダル・第三形態の文具
   up: Object.fromEntries(Object.keys(UPGRADES).map(k => [k, 0])),
   items: Object.fromEntries(ITEMS.map(i => [i.id, 1])) });   // アイテムは最初に1つずつもらえる
@@ -23,6 +24,7 @@ function cleanSave(raw) {
   s.cleared = num(raw.cleared, STAGES.length);
   s.stickers = num(raw.stickers, 9999999);
   s.pulls = num(raw.pulls, 9999999);
+  s.giftNo = num(raw.giftNo, 1e12);
   for (const u of UNITS) { const lv = num((raw.levels || {})[u.id], RULES.maxLevel); if (lv > 1) s.levels[u.id] = lv; }
   s.owned = ids(raw.owned); s.team = ids(raw.team);
   s.story = num(raw.story, STORY.length); s.medals = num(raw.medals, 99999); s.gold = num(raw.gold, 99999);
@@ -105,8 +107,8 @@ const affinityHtml = (u, only) => [u.strong.length && 'とくい ' + typeTag(u.s
 const specialHtml = u => !u.special ? '' : `<div class="sp">★ <b>${u.special.name}</b>　${typeTag([u.special.type])} だけに効く<br>${SPECIAL_TEXT[u.special.kind](u.special.value)}</div>`;
 const rankOf = u => u.event ? 5 : u.drawer || 1;
 const isLimited = u => u.drawer === 6;
-/* いま開かれているガチャのイベント（管理者モードで選んだものが優先） */
-const gachaEventNow = () => GACHA_EVENTS.find(e => e.id === save.gachaEvent) || gachaEventOn(new Date());
+/* いま開かれているガチャのイベント（全員イベント、管理者モードで選んだもの、日付の順に優先） */
+const gachaEventNow = () => worldGacha() || GACHA_EVENTS.find(e => e.id === save.gachaEvent) || gachaEventOn(new Date());
 /* いまガチャに出る限定キャラ（管理者モードの「全イベント」か、限定まつりで全員） */
 const limitedNow = () => UNITS.filter(u => isLimited(u) && (save.allEvents || (gachaEventNow() || {}).allLimited || u.months.includes(new Date().getMonth() + 1)));
 const noteFor = cost => RULES.ideaMax.findIndex(m => m >= cost) + 1;   // その値段を払うのに必要なノートのLv
@@ -152,7 +154,7 @@ function renderStages() {
     tabs.append(b);
   });
   const lead = story ? [el('p', 'storyLead', `授業中も、机の上では戦いが始まっている。先生に見つからないように進もう！<br>${medalHtml()}`)] : openEvents().map(eventBanner);
-  $('chapters').replaceChildren(routeTabs(), ...lead, tabs, ...chapters.map((c, ci) => {
+  $('chapters').replaceChildren(routeTabs(), ...worldBanner(), ...lead, tabs, ...chapters.map((c, ci) => {
     if (ci !== chapterNo) return '';
     const box = el('div', 'chapter' + (ci * per > cleared ? ' shut' : ''),
       `<svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><polyline points="${nodes.map(n => n.join()).join(' ')}" fill="none" stroke="rgba(255,255,255,.7)" stroke-width="3" stroke-dasharray="7 7" vector-effect="non-scaling-stroke"/></svg><h3>${c.name}</h3>`);
@@ -192,7 +194,7 @@ function foesBox(s) {
 
 /* ---------- 季節のイベント ---------- */
 let pickedEvent = null, eventLv = 0;
-const openEvents = () => EVENTS.filter(ev => save.allEvents || ev.months.includes(new Date().getMonth() + 1));
+const openEvents = () => EVENTS.filter(ev => save.allEvents || worldSeason(ev) || ev.months.includes(new Date().getMonth() + 1));
 const monthText = ev => ev.months.join('月・') + '月';
 function eventBanner(ev) {
   const u = unitOf(ev.unit), b = button('', () => { pickedEvent = ev; renderStages(); }, 'event');
@@ -208,12 +210,12 @@ function renderEvent(ev) {
   const card = el('div', 'member big');
   card.append(icon(u.id, has && formOf(u.id)), el('div', '', `<strong>${has ? nameOf(u) : u.name}</strong><div class="aff">${affinityHtml(u)}</div>${specialHtml(u)}`));
   $('stageInfo').replaceChildren(el('h2', '', ev.name), el('p', '', ev.story), card, pick,
-    el('p', 'note', `ごほうび：シール${L.stickers * save.foe}枚${gain ? '、' + gain : ''}`),
+    el('p', 'note', `ごほうび：シール${L.stickers * save.foe * stickerBonus()}枚${gain ? '、' + gain : ''}`),
     ...(save.foe > 1 ? [el('p', 'foeNote', `敵の強さ：${foeName()}（${save.foe}倍）`)] : []),
     foesBox(s), button('イベントに出撃', () => startBattle(stageNo, { ev, lv: eventLv }), 'primary'), teamBox(s));
 }
 function endEvent() {
-  const { ev, lv } = eventNow, L = EVENT_LEVELS[lv], u = unitOf(ev.unit), got = L.stickers * save.foe;
+  const { ev, lv } = eventNow, L = EVENT_LEVELS[lv], u = unitOf(ev.unit), got = L.stickers * save.foe * stickerBonus();
   save.stickers += got;
   let text = `シールを${got}枚もらった！`;
   if (!save.owned.includes(u.id)) { joinUnit(u.id); text += `\nイベント限定「${u.name}」が仲間になった！`; }
@@ -241,7 +243,7 @@ function teamBox(s) {
   box.append(el('h3', '', '出撃メンバーの属性'), el('p', 'note', 'ここに出ない属性はうすく表示。★は専用効果'), ...memberRows(s), button('属性表を見る', openTypes));
   return box;
 }
-const stickerFor = (i, from) => Math.ceil(ROUTES[from].stages[i].reward / (i < save[ROUTES[from].key] ? 3 : 1)) * save.foe;
+const stickerFor = (i, from) => Math.ceil(ROUTES[from].stages[i].reward / (i < save[ROUTES[from].key] ? 3 : 1)) * save.foe * stickerBonus();
 
 /* ---------- 属性表 ---------- */
 let pausedForTypes = false;
@@ -402,7 +404,7 @@ function gachaBanner() {
   box.hidden = !e;
   if (!e) return;
   const now = new Date(), last = Math.min(e.to, new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate()), left = last - now.getDate();
-  const when = save.gachaEvent ? '管理者モードで開催中' : `${now.getMonth() + 1}月${e.from}日〜${last}日　${left ? 'あと' + left + '日' : '今日まで'}`;
+  const when = worldGacha() ? `みんなのイベント・${leftText()}` : save.gachaEvent ? '管理者モードで開催中' : `${now.getMonth() + 1}月${e.from}日〜${last}日　${left ? 'あと' + left + '日' : '今日まで'}`;
   const type = pickTypeOn(now);
   box.style.background = e.color;
   box.innerHTML = `<small>ガチャのイベント（${when}）</small><strong>${e.name}</strong><p>${e.text}${e.pick ? `<br>今月の属性：${typeTag([type])}　${UNITS.filter(u => u.drawer === 4 && u.strong.includes(type)).length}体がとくい` : ''}</p>`;
@@ -509,7 +511,8 @@ function renderSlots() {
   }));
 }
 function useSave(data, message) {
-  save = cleanSave(data);
+  const giftNo = save.giftNo;                          // 前の記録に戻しても、贈り物を二重に受け取らない
+  save = cleanSave(data); save.giftNo = giftNo;
   tidySave(); store(); openTab('stage'); labelStart(); renderSlots(); sayS(message);
 }
 $('saveOut').onclick = () => {
@@ -743,7 +746,7 @@ function endStory() {
 $('btnStart').onclick = () => { Sound.start(); if (player.id) show('prep'); else openEnter(false); };
 $('btnTitle').onclick = () => show('title');
 $('btnReset').onclick = () => {
-  if (confirm('クリア記録・仲間・レベルをすべて消します。よろしいですか？')) { save = newSave(); tidySave(); store(); openTab('stage'); }
+  if (confirm('クリア記録・仲間・レベルをすべて消します。よろしいですか？')) { save = { ...newSave(), giftNo: save.giftNo }; tidySave(); store(); openTab('stage'); }
 };
 $('btnPause').onclick = () => togglePause();
 $('btnNote').onclick = () => battle && !paused && me().upgradeNote();

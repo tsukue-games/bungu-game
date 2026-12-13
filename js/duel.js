@@ -27,8 +27,8 @@ function renderDuel() {
       el('p', 'note', '対戦では、アイテム・属性・専用効果・設備の強化は使いません。倒した文具の値段の2割が、ひらめきとしてもらえます。'));
   } else if (L.step === 'online') {
     parts.push(el('h2', '', '別の端末と対戦'));
-    if (player.mode === 'local') {                       // サーバーがない開き方（インターネット版・index.html を直接）
-      parts.push(location.protocol === 'https:' ? el('div', 'guide', '<p>「別の端末と対戦」は、インターネット版では使えません。ゲームを配っている人の家で、同じ Wi-Fi につないで遊んでください。</p><p>インターネット版では、「同じ画面で2人」と「コンピューターと練習」で対戦できます。</p>') : el('div', 'guide', '<p>この遊び方には、ゲームを配る小さなサーバーが必要です。</p><ol><li>パソコンで <b>html</b> フォルダの中の <b>start-server.bat</b> をダブルクリックします。</li><li>ブラウザでゲームが開きます。黒い画面に、スマホ用の住所（http:// で始まるもの）が出ます。</li><li>スマホを同じ Wi-Fi につなぎ、その住所を開きます。</li><li>片方が「部屋を作る」、もう片方が番号を入れて「入る」を押します。</li></ol>'));
+    if (player.mode !== 'server') {                      // サーバーがない開き方（インターネット版・index.html を直接）
+      parts.push(onWeb ? el('div', 'guide', '<p>「別の端末と対戦」は、インターネット版では使えません。ゲームを配っている人の家で、同じ Wi-Fi につないで遊んでください。</p><p>インターネット版では、「同じ画面で2人」と「コンピューターと練習」で対戦できます。</p>') : el('div', 'guide', '<p>この遊び方には、ゲームを配る小さなサーバーが必要です。</p><ol><li>パソコンで <b>html</b> フォルダの中の <b>start-server.bat</b> をダブルクリックします。</li><li>ブラウザでゲームが開きます。黒い画面に、スマホ用の住所（http:// で始まるもの）が出ます。</li><li>スマホを同じ Wi-Fi につなぎ、その住所を開きます。</li><li>片方が「部屋を作る」、もう片方が番号を入れて「入る」を押します。</li></ol>'));
     } else {
       const form = el('form', 'joinForm', '<label for="roomNo">部屋の番号（4けた）</label><input id="roomNo" inputmode="numeric" maxlength="4" autocomplete="off"><button>入る</button>');
       form.onsubmit = e => { e.preventDefault(); joinRoom($('roomNo').value.normalize('NFKC').trim()); };
@@ -51,7 +51,7 @@ function addressBox() {
   return el('div', 'guide', `<p>スマホで開く住所（同じ Wi-Fi）</p>${urls.map(u => `<p class="addr">${u}</p>`).join('')}`);
 }
 async function loadInfo() {
-  if (player.mode === 'local') return;
+  if (player.mode !== 'server') return;
   try { lobby.urls = (await (await fetch('api/info')).json()).urls; if (['online', 'room'].includes(lobby.step) && !document.activeElement.closest('.joinForm')) renderDuel(); } catch (e) { /* 住所が出ないだけ */ }
 }
 

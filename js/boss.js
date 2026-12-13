@@ -1,0 +1,117 @@
+/* =====================================================================
+   boss.js … みんなへのお知らせ（シールの贈り物・全員イベント）と、運営の画面
+   ・だれが運営かは、記録を預かる側（server.js / cloud/worker.js）が決めて確かめる。
+     このファイルを書きかえても、運営にはなれない
+   ・贈り物は番号つき。受け取った番号（save.giftNo）を記録に残し、二重に受け取らない
+   ・全員イベントは1分ごとに確かめる
+   ===================================================================== */
+
+let world = { gacha: '', season: '', double: false, until: 0 };     // いま全員に開いているイベント
+const worldOn = () => world.until > Date.now();
+const worldGacha = () => worldOn() && GACHA_EVENTS.find(e => e.id === world.gacha);
+const worldSeason = ev => worldOn() && (world.season === 'all' || world.season === ev.id);
+const stickerBonus = () => worldOn() && world.double ? 2 : 1;
+const leftText = () => { const m = Math.ceil((world.until - Date.now()) / 60000); return m >= 1440 ? `あと${Math.floor(m / 1440)}日` : m >= 60 ? `あと${Math.floor(m / 60)}時間` : `あと${m}分`; };
+function worldNames() {
+  const g = worldGacha(), s = EVENTS.find(e => e.id === world.season);
+  return [g && `ガチャ「${g.name}」`, world.season === 'all' ? '季節のイベントぜんぶ' : s && `「${s.name}」`, world.double && 'もらえるシール2倍'].filter(Boolean);
+}
+/* ステージの画面に出す知らせ */
+const worldBanner = () => worldOn() && worldNames().length ? [el('p', 'worldNote', `<b>みんなのイベント開催中！</b>　${worldNames().join('・')}（${leftText()}）`)] : [];
+
+/* ---------- お知らせを受け取る ---------- */
+let noticeTimer = 0;
+function notice(text) {
+  $('notice').textContent = text; $('notice').hidden = false;
+  clearTimeout(noticeTimer); noticeTimer = setTimeout(() => { $('notice').hidden = true; }, 7000);
+}
+async function readNews() {
+  const { id, mode, token } = player;
+  if (!id || mode === 'local' || player.kicked) return;
+  let d;
+  try {
+    const r = await tell(mode, 'news', { token, seen: save.giftNo });
+    if (player.id !== id || player.token !== token) return;      // 待っている間に人が代わった
+    if (r.status === 401) return kickOut();
+    if (!r.ok) return;
+    d = await r.json();
+  } catch (e) { return; }                                        // つながらないときは、次の回にまた聞く
+  if (player.id !== id || player.token !== token) return;
+  player.no = d.no; player.boss = !!d.boss;
+  const gifts = d.gifts.filter(g => g.id > save.giftNo), sum = gifts.reduce((a, g) => a + g.n, 0);
+  if (gifts.length) {
+    save.giftNo = Math.max(...gifts.map(g => g.id));
+    save.stickers = Math.min(9999999, save.stickers + sum);
+    store(); Sound.play('note');
+    notice(`シールが${sum}枚とどいた！`);
+  }
+  const before = JSON.stringify([world.gacha, world.season, world.double, worldOn()]);
+  world = { ...d.world, until: Date.now() + d.world.left * 1000 };
+  const changed = before !== JSON.stringify([world.gacha, world.season, world.double, worldOn()]);
+  if (changed && worldOn() && !gifts.length) notice(`みんなのイベント開催中！　${worldNames().join('・')}`);
+  showBoss();
+  if ((changed || gifts.length) && !$('prep').hidden && !pulling && tab !== 'duel') renderPrep();
+}
+function showBoss() {
+  $('btnBoss').hidden = !player.boss;
+  $('myNo').textContent = player.id && player.no ? `あなたの番号：No.${player.no}` : '';
+}
+setInterval(() => { if (!document.hidden) readNews(); }, 60000);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) readNews(); });
+
+/* ---------- 運営の画面 ---------- */
+const sayB = text => { $('bossMsg').textContent = text; };
+async function askBoss(name, body) {
+  try {
+    const r = await tell(player.mode, name, { token: player.token, ...body }), d = await r.json();
+    if (r.ok) return d;
+    sayB(r.status === 403 ? 'このアカウントでは使えません。' : r.status === 401 ? 'いったん終わりました。もう一度入ってください。' : 'うまくいきませんでした。数や選び方を確かめてください。');
+  } catch (e) { sayB('つながりませんでした。少し待って、もう一度試してください。'); }
+  return null;
+}
+async function openBoss() {
+  sayB('読みこんでいます…'); markWorld();
+  if (!$('boss').open) $('boss').showModal();
+  const d = await askBoss('people', {});
+  if (!d) return;
+  sayB('');
+  $('peopleCount').textContent = `${d.count}人`;
+  $('people').replaceChildren(...d.list.map(p => {
+    const row = el('div', 'person');
+    row.append(el('div', '', `<strong>No.${Number(p.no)}${p.me ? '（あなた）' : ''}</strong><small>ステージ${Number(p.cleared) || 0}・授業中${Number(p.story) || 0}・シール${Number(p.stickers) || 0}枚<br>最後に遊んだ日：${p.at ? dateText(p.at * 1000) : 'まだ記録なし'}</small>`), button('送る', () => sendGift(p.no)));
+    return row;
+  }));
+}
+async function sendGift(to) {
+  const n = Math.floor(Number($('giftN').value.normalize('NFKC')));
+  if (!(n >= 1 && n <= 100000)) return sayB('シールの数は、1〜100000で入れてください。');
+  if (!confirm(to ? `No.${to} の人に、シールを${n}枚送りますか？` : `全員に、シールを${n}枚ずつ送りますか？`)) return;
+  const d = await askBoss('gift', { to, n });
+  if (!d) return;
+  sayB(to ? `No.${to} の人に、シール${n}枚を送りました。` : `全員（${d.count}人）に、シール${n}枚ずつを送りました。`);
+  readNews();
+}
+function markWorld() {
+  $('worldNow').textContent = worldOn() && worldNames().length ? `いま開催中：${worldNames().join('・')}（${leftText()}）` : 'いまは開催していません。';
+  $('worldEnd').disabled = !worldOn();
+}
+async function sendWorld(w) {
+  const d = await askBoss('world', w);
+  if (!d) return;
+  await readNews(); markWorld();
+  sayB(w.hours ? '全員にイベントを始めました。ほかの人には、1分ほどで届きます。' : 'イベントを終わらせました。ほかの人の画面からも、1分ほどで消えます。');
+}
+const option = (value, name) => { const o = el('option', '', name); o.value = value; return o; };
+$('worldGacha').append(option('', 'なし（日付どおり）'), ...GACHA_EVENTS.map(e => option(e.id, e.name)));
+$('worldSeason').append(option('', 'なし（今月のものだけ）'), option('all', 'ぜんぶ開く'), ...EVENTS.map(e => option(e.id, e.name)));
+$('worldHours').append(option(1, '1時間'), option(24, '1日'), option(72, '3日'), option(168, '1週間'));
+document.querySelectorAll('[data-send]').forEach(b => b.onclick = () => { $('giftN').value = b.dataset.send; });
+$('giftAll').onclick = () => sendGift(0);
+$('worldGo').onclick = () => {
+  const w = { gacha: $('worldGacha').value, season: $('worldSeason').value, double: $('worldDouble').checked, hours: Number($('worldHours').value) };
+  if (!w.gacha && !w.season && !w.double) return sayB('始めるイベントを、1つ以上選んでください。');
+  sendWorld(w);
+};
+$('worldEnd').onclick = () => sendWorld({ gacha: '', season: '', double: false, hours: 0 });
+$('btnBoss').onclick = openBoss;
+$('bossClose').onclick = () => $('boss').close();
