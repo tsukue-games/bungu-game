@@ -65,7 +65,7 @@ async function askBoss(name, body) {
   try {
     const r = await tell(player.mode, name, { token: player.token, ...body }), d = await r.json();
     if (r.ok) return d;
-    sayB(r.status === 403 ? 'このアカウントでは使えません。' : r.status === 401 ? 'いったん終わりました。もう一度入ってください。' : 'うまくいきませんでした。数や選び方を確かめてください。');
+    sayB(d.error === 'pass' ? 'そのパスワードの人は見つかりません。シールは送っていません。' : d.error === 'wait' ? `間違いが続いたので、あと${d.wait}秒待ってください。` : r.status === 403 ? 'このアカウントでは使えません。' : r.status === 401 ? 'いったん終わりました。もう一度入ってください。' : 'うまくいきませんでした。数や選び方を確かめてください。');
   } catch (e) { sayB('つながりませんでした。少し待って、もう一度試してください。'); }
   return null;
 }
@@ -82,13 +82,29 @@ async function openBoss() {
     return row;
   }));
 }
+const giftCount = () => { const n = Math.floor(Number($('giftN').value.normalize('NFKC'))); if (n >= 1 && n <= 100000) return n; sayB('シールの数は、1〜100000で入れてください。'); return 0; };
 async function sendGift(to) {
-  const n = Math.floor(Number($('giftN').value.normalize('NFKC')));
-  if (!(n >= 1 && n <= 100000)) return sayB('シールの数は、1〜100000で入れてください。');
+  const n = giftCount();
+  if (!n) return;
   if (!confirm(to ? `No.${to} の人に、シールを${n}枚送りますか？` : `全員に、シールを${n}枚ずつ送りますか？`)) return;
   const d = await askBoss('gift', { to, n });
   if (!d) return;
   sayB(to ? `No.${to} の人に、シール${n}枚を送りました。` : `全員（${d.count}人）に、シール${n}枚ずつを送りました。`);
+  readNews();
+}
+/* 相手のパスワードで送る。インターネット版では、入るときと同じく、計算した形だけを送る */
+let giving = false;
+async function sendByPass() {
+  const n = giftCount(), pass = tidyPass($('giftPass').value), size = [...pass].length;
+  if (!n || giving) return;
+  if (size < PASS_MIN || size > PASS_MAX) return sayB(`相手のパスワードを入れてください（${PASS_MIN}〜${PASS_MAX}文字）。`);
+  if (!confirm(`このパスワードの人に、シールを${n}枚送りますか？`)) return;
+  giving = true; sayB('送っています…');
+  const d = await askBoss('gift', { n, ...(player.mode === 'cloud' ? { key: await cloudKey(pass) } : { pass }) });
+  giving = false;
+  if (!d) return;
+  $('giftPass').value = '';
+  sayB(`No.${d.no} の人に、シール${n}枚を送りました。`);
   readNews();
 }
 function markWorld() {
@@ -107,6 +123,8 @@ $('worldSeason').append(option('', 'なし（今月のものだけ）'), option(
 $('worldHours').append(option(1, '1時間'), option(24, '1日'), option(72, '3日'), option(168, '1週間'));
 document.querySelectorAll('[data-send]').forEach(b => b.onclick = () => { $('giftN').value = b.dataset.send; });
 $('giftAll').onclick = () => sendGift(0);
+$('giftForm').onsubmit = e => { e.preventDefault(); sendByPass(); };
+$('giftShow').onchange = () => { $('giftPass').type = $('giftShow').checked ? 'text' : 'password'; };
 $('worldGo').onclick = () => {
   const w = { gacha: $('worldGacha').value, season: $('worldSeason').value, double: $('worldDouble').checked, hours: Number($('worldHours').value) };
   if (!w.gacha && !w.season && !w.double) return sayB('始めるイベントを、1つ以上選んでください。');
@@ -115,3 +133,4 @@ $('worldGo').onclick = () => {
 $('worldEnd').onclick = () => sendWorld({ gacha: '', season: '', double: false, hours: 0 });
 $('btnBoss').onclick = openBoss;
 $('bossClose').onclick = () => $('boss').close();
+$('boss').onclose = () => { $('giftPass').value = ''; $('giftPass').type = 'password'; $('giftShow').checked = false; };
