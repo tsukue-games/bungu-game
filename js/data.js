@@ -83,7 +83,7 @@ const UNITS = [
   { id: 'hoshiochi', name: '流星の文鎮 ホシオチ', evo: '流星の大文鎮 ホシオチ', cost: 2500, hp: 15000, atk: 1200, range: 170, speed: 30, interval: 3, windup: 0.6, kb: 0, cd: 80, drawer: 6, months: [2, 5, 8, 11], area: true, push: 0.6, bossKill: 1.5, fx: 'boom', shout: '星おとし', note: '空から落ちてきた石の文鎮。一歩も引かず、すべての属性の攻撃を半分に受ける。' },
 
   /* 伝説レア：どのひきだしからも、10万回に1回だけ出る。攻撃はけたちがいだが、体力は黄金えんぴつ王と同じ */
-  { id: 'randcut', name: '特攻！ランドセルカッター！', evo: '大特攻！ランドセルカッター！', cost: 2400, hp: 1750, atk: 3000, range: 150, speed: 150, interval: 2, windup: 0.3, kb: 2, cd: 60, drawer: 7, area: true, lastCut: 5, fx: 'cutter', shout: 'ランドセルカッター', note: '背中のランドセルから、光る刃を広げて飛びこむ伝説の文具。どの章の最後のボスも、5発で倒す。ただし、体力は黄金えんぴつ王と同じ。' },
+  { id: 'randcut', name: '特攻！ランドセルカッター！', evo: '大特攻！ランドセルカッター！', cost: 2400, hp: 1750, atk: 3000, range: 150, speed: 150, interval: 2, windup: 0.3, kb: 2, cd: 60, drawer: 7, area: true, lastCut: 5, fx: 'cutter', shout: 'ランドセルカッター', note: '背中のランドセルから、光る刃を広げて飛びこむ伝説の文具。はじめの体力は黄金えんぴつ王と同じ。進化を重ねて、第十形態まで強くなる。' },
 
   /* イベントのごほうびキャラ（ガチャからは出ない） */
   { id: 'sakura', name: 'さくらスタンプ姫', evo: 'さくらスタンプ女王', cost: 420, hp: 775, atk: 100, range: 180, speed: 50, interval: 1.9, windup: 0.4, kb: 2, cd: 12, event: true, area: true, heal: 0.05, note: '花びらで敵を包み、味方をいやす。' },
@@ -242,7 +242,7 @@ const THIRD = {
   yotobari: ['永遠の夜 ヨトバリ・極', { stop: 1, reach: 40 }],
   yukishiro: ['絶対零度 ユキシロ・極', { crit: 0.5, slow: 2 }],
   hoshiochi: ['銀河の核 ホシオチ・極', { stop: 1, bossKill: 2 }],
-  randcut: ['伝説神！ランドセルカッター！', { crit: 0.3, reach: 40 }],
+  randcut: ['伝説神！ランドセルカッター！', { crit: 0.3, reach: 40, lastCut: 4 }],   // 第四形態から先は、下の MORE_FORMS
   sakura: ['千年ざくらのスタンプ姫神', { heal: 0.09, slow: 1.5 }],
   kabuto: ['無敵のおりがみ兜', { push: 0.4, guard: ['rubber'] }],
   uchiwa: ['台風うちわ大明神', { push: 0.7, strong: ['rubber'] }],
@@ -265,7 +265,7 @@ function makeThird(u, [name, up]) {
   if (strong.length) gains.push(strong.map(t => TYPES[t].name).join('・') + 'も「とくい」になる');
   if (guard.length) gains.push(guard.map(t => TYPES[t].name).join('・') + 'も「ガード」できる');
   const say = { area: () => '範囲攻撃になる', slow: v => `敵を${v}秒おそくする`, stop: v => `敵を${v}秒止める`, push: v => `${rate(v)}の確率で押し返す`, crit: v => `${rate(v)}の確率で2倍の大当たり`,
-    coin: v => `倒すと、ひらめき${v}倍`, heal: v => `攻撃のたびに味方を${rate(v)}回復`, revive: () => '一度だけ復活する', bossKill: v => `ボスにダメージ${v}倍` };
+    coin: v => `倒すと、ひらめき${v}倍`, heal: v => `攻撃のたびに味方を${rate(v)}回復`, revive: () => '一度だけ復活する', bossKill: v => `ボスにダメージ${v}倍`, lastCut: v => `最後のボスを${v}発で倒す` };
   for (const k in rest) gains.push(say[k](rest[k]));
   d.gains = gains; u.third = d;
 }
@@ -624,4 +624,43 @@ const RANK = { 7: '伝説レア', 6: '限定', 5: 'イベント', 1: 'ふつう'
 const powerOf = (lv, third) => (1 + RULES.levelUp * (lv - 1)) * (lv >= RULES.evoLevel ? RULES.evoBonus : 1) * (third ? RULES.thirdBonus : 1);
 const levelCost = lv => lv * 2;
 
-if (typeof module !== 'undefined') module.exports = { ALL, makeThird, THIRD, THIRD_COST, thirdCost, GACHAS, GACHA_EVENTS, gachaEventOn, pickTypeOn, gachaRates, SPECIAL, SPECIAL_TEXT, EVENTS, EVENT_LEVELS, eventStage, TYPES, matches, UNITS, ENEMIES, CHAPTERS, STAGES, RULES, RANK, UPGRADES, upgradeCost, ITEMS, FOE_MODES, powerOf, levelCost, needsCheck };
+/* 第四形態から先。[名前, Lv10のときの体力, Lv10のときの攻撃, はなまるメダル, 金のメダル, そのほかの能力]
+   ここに書いた文具は、第三形態より先の進化に、メダルのほか FORM_STICKERS 枚のシールもいる */
+const FORM_STICKERS = 300;
+const MORE_FORMS = {
+  randcut: [
+    ['超伝説神！ランドセルカッター！', 15e4, 15000, 15, 1],
+    ['爆炎神！ランドセルカッター！', 300e4, 15400, 15, 1],
+    ['雷鳴神！ランドセルカッター！', 5000e4, 15800, 15, 1],
+    ['銀河神！ランドセルカッター！', 10e8, 16300, 15, 1],
+    ['時空神！ランドセルカッター！', 200e8, 16800, 15, 1],
+    ['創世神！ランドセルカッター！', 5000e8, 17300, 15, 1],
+    ['究極無限神！ランドセルカッター！', 10e12, 18000, 30, 5, { lastCut: 3 }]
+  ]
+};
+for (const id in MORE_FORMS) {
+  const u = UNITS.find(x => x.id === id), top = powerOf(RULES.maxLevel, true);
+  u.forms = [u, u, u.third];
+  for (const [name, hp, atk, medal, gold, more = {}] of MORE_FORMS[id]) {
+    const before = u.forms[u.forms.length - 1];
+    u.forms.push({ ...u.third, ...more, name, hp: hp / top, atk: atk / top, form: u.forms.length, cost2: { medal, gold, sticker: FORM_STICKERS },
+      gains: [`体力が${bigNum(before.hp * top)} → ${bigNum(hp)}`, `攻撃が${bigNum(before.atk * top)} → ${bigNum(atk)}`, ...(more.lastCut ? [`最後のボスを${more.lastCut}発で倒す`] : [])] });
+  }
+}
+/* 姿の番号：0=はじめの姿 1=第二形態 2=第三形態 3=第四形態 … 9=第十形態 */
+const maxForm = u => u.forms ? u.forms.length - 1 : 2;
+const formDef = (u, f) => f < 2 ? u : u.forms ? u.forms[f] : u.third;
+const formName = (u, f) => f === 0 ? u.name : f === 1 ? u.evo : formDef(u, f).name;
+const formLabel = f => f ? `第${'一二三四五六七八九十'[f]}形態` : 'はじめの姿';
+/* その姿（第三形態から）へ進化するのに必要なもの */
+const formCost = (u, f) => f > 2 ? u.forms[f].cost2 : { ...thirdCost(u), sticker: u.forms ? FORM_STICKERS : 0 };
+/* 大きな数を、万・億・兆で読みやすくする */
+function bigNum(n) {
+  n = Math.round(n);
+  if (n < 1e5) return String(n);
+  let text = '';
+  for (const [size, word] of [[1e12, '兆'], [1e8, '億'], [1e4, '万'], [1, '']]) { const k = Math.floor(n / size); if (k) text += k + word; n -= k * size; }
+  return text;
+}
+
+if (typeof module !== 'undefined') module.exports = { ALL, makeThird, THIRD, THIRD_COST, thirdCost, GACHAS, GACHA_EVENTS, gachaEventOn, pickTypeOn, gachaRates, SPECIAL, SPECIAL_TEXT, EVENTS, EVENT_LEVELS, eventStage, TYPES, matches, UNITS, ENEMIES, CHAPTERS, STAGES, RULES, RANK, UPGRADES, upgradeCost, ITEMS, FOE_MODES, powerOf, levelCost, needsCheck, MORE_FORMS, FORM_STICKERS, maxForm, formDef, formName, formLabel, formCost, bigNum };

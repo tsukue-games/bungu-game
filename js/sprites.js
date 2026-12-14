@@ -1017,7 +1017,22 @@ function drawThirdFront(g, [x, y, kind]) {
 /* 第三形態の色。最初の対応属性の色を使う */
 const thirdColor = name => { const u = UNITS.find(x => x.id === name), t = u && (u.strong.length === ALL.length || u.guard.length === ALL.length ? null : u.strong[0] || u.guard[0]); return t ? { dust: '#7c86a8', wet: '#5b49b8', paper: '#c2902a', rubber: '#d8552b', hard: '#3a7fc0', fluff: '#d9539a' }[t] : '#b3261e'; };
 
-/* 一度描いた絵は保存して使い回す（毎回描くより速い）。evo：0=最初の姿 1=第二形態 2=第三形態。
+/* 第四形態から先の色と、背中に広がる刃の輪。形態が上がるほど、刃が増えて大きくなる。最後は虹色 */
+const FORM_COLORS = [, , , '#ff7a2e', '#e8431c', '#e0b400', '#5a49d8', '#0f9fb0', '#27a35a', '#e0389a'];
+const RAINBOW = ['#f0473a', '#ff9a2e', '#ffdc3d', '#4cc95f', '#2fa8e8', '#8a5be8', '#f062b4'];
+const formColor = (name, evo) => evo > 2 ? FORM_COLORS[evo] : thirdColor(name);
+function drawFormBack(g, evo) {
+  const last = evo === FORM_COLORS.length - 1, n = last ? 28 : 12 + (evo - 3) * 2, R = 92 + (evo - 3) * 2, cy = -84;
+  for (let i = 0; i < n; i++) {
+    const a = i / n * 6.283 - 1.571, w = 2.1 / n, r = i % 2 && !last ? R * 0.84 : R, at = (t, k) => [Math.cos(t) * k, cy + Math.sin(t) * k];
+    if (Math.sin(a) > 0.55) continue;                  // 足もとには出さない
+    poly(g, [at(a - w, 30), at(a - w * 0.55, r * 0.8), at(a, r), at(a + w * 0.55, r * 0.8), at(a + w, 30)], last ? RAINBOW[i % 7] : i % 2 ? '#ffe08a' : FORM_COLORS[evo]);
+    line(g, [at(a, 34), at(a, r * 0.8)], 'rgba(255,255,255,.6)', 2);
+  }
+  if (evo > 5) for (let i = 0; i < (evo - 5) * 3; i++) { const t = Math.PI * (0.9 + 1.2 * (i + 0.5) / ((evo - 5) * 3)); dot(g, Math.cos(t) * R * 0.97, cy + Math.sin(t) * R * 0.97, 4.5, last ? '#fffbe0' : '#ffd95a'); }
+}
+
+/* 一度描いた絵は保存して使い回す（毎回描くより速い）。evo：0=最初の姿 1=第二形態 2=第三形態 3=第四形態 …。
    絵のある部分だけを切り取って持つので、たくさん並んでも軽い */
 const SPRITE = { size: 220, ox: 110, oy: 190, scale: 2 };
 const spriteCache = new Map(), SPRITE_MAX = 180;      // 古いものから捨てて、メモリを使いすぎないようにする
@@ -1025,7 +1040,7 @@ const spriteKey = (name, f, evo) => name + (f ? 1 : 0) + 'e' + (Number(evo) || 0
 let sketch = null;                                    // 下書き用の画用紙（1枚を使い回す）
 function sprite(name, f, evo) {
   evo = Number(evo) || 0;
-  const key = spriteKey(name, f, evo), old = spriteCache.get(key), third = evo === 2 && EVO[name];
+  const key = spriteKey(name, f, evo), old = spriteCache.get(key), third = evo >= 2 && EVO[name], color = third && formColor(name, evo);
   if (old) { spriteCache.delete(key); spriteCache.set(key, old); return old; }   // 使ったものを、いちばん新しい所へ
   const k = SPRITE.scale, px = SPRITE.size * k;
   const make = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
@@ -1033,7 +1048,8 @@ function sprite(name, f, evo) {
   const g = sketch.pen;
   g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1; g.clearRect(0, 0, px, px);
   g.setTransform(k, 0, 0, k, SPRITE.ox * k, SPRITE.oy * k);
-  if (third) drawThirdBack(g, third, thirdColor(name));
+  if (evo > 2) drawFormBack(g, evo);
+  if (third) drawThirdBack(g, third, color);
   DRAW[name](g, f ? 1 : 0);
   if (third) drawThirdFront(g, third); else if (evo && EVO[name]) drawEvo(g, EVO[name]);
 
@@ -1052,7 +1068,7 @@ function sprite(name, f, evo) {
   };
   const img = make(w, h), o = img.getContext('2d');
   const ring = (c, r) => { const n = r > 12 ? 40 : 16; for (let i = 0; i < n; i++) { const t = i / n * Math.PI * 2; o.drawImage(c, Math.cos(t) * r, Math.sin(t) * r); } };
-  if (third) { ring(shape(thirdColor(name)), 19); ring(shape('#ffd95a'), 14); } else if (evo) ring(shape('#f4c542'), 12);
+  if (third) { ring(shape(color), 19); ring(shape('#ffd95a'), 14); } else if (evo) ring(shape('#f4c542'), 12);
   ring(shape('#fffdf6'), 7);
   cut(o, 0, 0);
   const made = { img, x: (x0 - pad) / k - SPRITE.ox, y: (y0 - pad) / k - SPRITE.oy, w: w / k, h: h / k };
@@ -1068,7 +1084,7 @@ function drawIcon(canvas, name, evo) {
   const wide = { bombpen: 21, cleaner: 13, laser: 4, binder: 4, inkship: 4, projector: 16, lampking: 18, robot: 8, telescope: 4, cutter: 8, keysnake: 4, yotobari: 2, yukishiro: 12, hoshiochi: 1, tree: 0.1 }[name] || 0;      // 横長のキャラは、中心をずらして少し小さく
   const unit = UNITS.find(u => u.id === name);
   const tall = name.startsWith('it_') ? 104 : ENEMIES[name] && ENEMIES[name].boss ? 178 : unit && unit.drawer >= 6 ? 180 : wide || unit && unit.drawer === 4 ? 158 : 140;
-  const p = sprite(name, 0, evo), low = name.startsWith('it_') ? 0.8 : evo === 2 ? 0.9 : 0.94;
+  const p = sprite(name, 0, evo), low = name.startsWith('it_') ? 0.8 : evo >= 2 ? 0.9 : 0.94;
   // 大きな絵は、わくに収まるまで縮める
   const s = Math.min(canvas.height / tall, canvas.width * 0.98 / p.w, canvas.height * low * 0.98 / -p.y);
   const left = Math.max(canvas.width * 0.01, Math.min(canvas.width * 0.99 - p.w * s, canvas.width / 2 + (p.x - wide) * s));

@@ -13,7 +13,7 @@ function cleanProof(p) {
   if (!p || typeof p !== 'object') return null;
   const n = (v, max) => Math.max(0, Math.min(max, Math.floor(Number(v)) || 0));
   return { time: n(p.time, 99999), hp: n(p.hp, 100), items: n(p.items, 999),
-    team: (Array.isArray(p.team) ? p.team : []).filter(t => Array.isArray(t) && unitOf(t[0])).slice(0, RULES.teamSize).map(t => [t[0], Math.max(1, n(t[1], RULES.maxLevel)), n(t[2], 2)]) };
+    team: (Array.isArray(p.team) ? p.team : []).filter(t => Array.isArray(t) && unitOf(t[0])).slice(0, RULES.teamSize).map(t => [t[0], Math.max(1, n(t[1], RULES.maxLevel)), n(t[2], maxForm(unitOf(t[0])))]) };
 }
 const bossOf = i => STAGES[i].onHalf.map(e => ENEMIES[e]).find(e => e.boss).name;
 const chapterOf = i => CHAPTERS[Math.floor(i / 5)].name.split('　')[0];
@@ -80,7 +80,7 @@ async function openJudge() {
   $('judgeRange').textContent = `あなたの担当：${[d.early && '1〜3章', d.late && '4章から先（おふとんの国のボスから）'].filter(Boolean).join('と、')}`;
   $('judgeList').replaceChildren(...d.list.filter(c => STAGES[c.stage - 1]).map(c => {
     const p = cleanProof(c.info) || { time: 0, hp: 0, items: 0, team: [] }, i = c.stage - 1, row = el('div', 'claim'), team = el('div', 'claimTeam'), acts = el('div', 'row');
-    for (const [id, lv, form] of p.team) { const t = el('div'); t.append(icon(id, form), el('small', '', 'Lv' + lv)); t.title = [unitOf(id).name, unitOf(id).evo, unitOf(id).third.name][form]; team.append(t); }
+    for (const [id, lv, form] of p.team) { const t = el('div'); t.append(icon(id, form), el('small', '', 'Lv' + lv)); t.title = formName(unitOf(id), form); team.append(t); }
     const answer = async ok => {
       if (!ok && !confirm(`No.${Number(c.no)} の人に、もう一度ボスへ挑戦してもらいますか？`)) return;
       if (await askJudge('judge', { no: c.no, stage: c.stage, ok })) { await openJudge(); sayJ(`No.${Number(c.no)} の人を「${ok ? '合格' : 'やり直し'}」にしました。1分ほどで届きます。`); }

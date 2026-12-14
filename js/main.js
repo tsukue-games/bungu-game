@@ -12,6 +12,7 @@ const newSave = () => ({ cleared: 0, stickers: 0, levels: {}, owned: [], team: [
   sup: 0,                                              // 超スーパー激ムズコースの進み
   wait: 0, proof: null,                                // 審査を待っているステージと、その戦いの記録（judge.js）
   giftNo: 0,                                           // 最後に受け取った贈り物の番号（boss.js）
+  forms: {},                                           // 第四形態より先に進んだ文具の、姿の番号（3=第四形態）
   story: 0, medals: 0, gold: 0, third: [],             // 授業中ストーリーの進み・進化メダル・第三形態の文具
   up: Object.fromEntries(Object.keys(UPGRADES).map(k => [k, 0])),
   items: Object.fromEntries(ITEMS.map(i => [i.id, 1])) });   // アイテムは最初に1つずつもらえる
@@ -33,6 +34,7 @@ function cleanSave(raw) {
   s.owned = ids(raw.owned); s.team = ids(raw.team);
   s.story = num(raw.story, STORY.length); s.medals = num(raw.medals, 99999); s.gold = num(raw.gold, 99999);
   s.third = ids(raw.third).filter(id => s.owned.includes(id) && (s.levels[id] || 1) >= RULES.thirdLevel);
+  for (const id of s.third) { const f = num((raw.forms || {})[id], maxForm(unitOf(id))); if (f > 2) s.forms[id] = f; }
   for (const k in UPGRADES) s.up[k] = num((raw.up || {})[k], RULES.maxUpgrade);
   if (raw.items) for (const i of ITEMS) if (i.id in raw.items) s.items[i.id] = num(raw.items[i.id], RULES.itemMax);   // 新しく増えたアイテムは1つもらえる
   if (FOE_MODES.some(m => m.mag === raw.foe)) s.foe = raw.foe;
@@ -53,10 +55,10 @@ function joinUnit(id) {
 let save = newSave();                                  // パスワードで入ると、その人の記録に入れかわる
 tidySave();
 const levelOf = id => save.levels[id] || 1;
-/* いまの姿。0=はじめの姿 1=第二形態 2=第三形態 */
-const formOf = id => save.third.includes(id) ? 2 : levelOf(id) >= RULES.evoLevel ? 1 : 0;
-const nameOf = u => [u.name, u.evo, u.third.name][formOf(u.id)];
-const defOf = u => formOf(u.id) === 2 ? u.third : u;   // いまの姿の能力
+/* いまの姿の番号。0=はじめの姿 1=第二形態 2=第三形態 3=第四形態 … */
+const formOf = id => save.third.includes(id) ? save.forms[id] || 2 : levelOf(id) >= RULES.evoLevel ? 1 : 0;
+const nameOf = u => formName(u, formOf(u.id));
+const defOf = u => formDef(u, formOf(u.id));   // いまの姿の能力
 
 /* ---------- 画面の切りかえ ---------- */
 let duel = null;                                       // 2人対戦の最中なら、その情報（duel.js）
@@ -159,7 +161,7 @@ function renderStages() {
     if (i * per > cleared) b.classList.add('shut');
     tabs.append(b);
   });
-  const lead = story ? [el('p', 'storyLead', `授業中も、机の上では戦いが始まっている。先生に見つからないように進もう！<br>${medalHtml()}`)] : sup ? [el('p', 'superLead', '<b>いちばん強い文具をそろえた人だけが挑める、7つのコース。</b><br>審査はなし。クリアしたコースは、もう一度できない。「特攻！ランドセルカッター！」の「最後のボスを5発」も、ここのボスには効かない。')] : openEvents().map(eventBanner);
+  const lead = story ? [el('p', 'storyLead', `授業中も、机の上では戦いが始まっている。先生に見つからないように進もう！<br>${medalHtml()}`)] : sup ? [el('p', 'superLead', '<b>いちばん強い文具をそろえた人だけが挑める、7つのコース。</b><br>審査はなし。クリアしたコースは、もう一度できない。「特攻！ランドセルカッター！」の「最後のボスを数発で倒す」力も、ここのボスには効かない。')] : openEvents().map(eventBanner);
   $('chapters').replaceChildren(routeTabs(), ...worldBanner(), ...lead, tabs, ...chapters.map((c, ci) => {
     if (ci !== chapterNo) return '';
     const box = el('div', 'chapter' + (ci * per > cleared ? ' shut' : ''),
@@ -352,10 +354,10 @@ function unitRow(u) {
       row.append(el('div', '', `<strong>？？？</strong><p>${u.event ? `イベント「${EVENTS.find(v => v.unit === u.id).name}」（${monthText(EVENTS.find(v => v.unit === u.id))}）でもらえる` : u.drawer ? `ガチャで出る（${RANK[u.drawer]}${isLimited(u) ? '：' + monthText(u) : ''}）` : `ステージ${u.unlock}をクリアすると仲間になる`}</p>`));
       return row;
     }
-    const st = evoState(u), power = powerOf(lv, st === 'done'), ab = abilityText(defOf(u));
-    row.append(el('div', '', `<strong>${nameOf(u)}　Lv${lv}</strong>${st === 'done' ? ' <span class="thirdMark">第三形態</span>' : ''}
+    const st = evoState(u), form = formOf(u.id), power = powerOf(lv, form >= 2), ab = abilityText(defOf(u));
+    row.append(el('div', '', `<strong>${nameOf(u)}　Lv${lv}</strong>${form >= 2 ? ` <span class="thirdMark">${formLabel(form)}</span>` : ''}
       <div class="aff">${affinityHtml(defOf(u))}</div>${specialHtml(u)}
-      <p>${u.note}<br>体力 ${Math.round(u.hp * power)}　攻撃 ${Math.round(u.atk * power)}　ひらめき ${u.cost}${ab ? '<br>' + ab : ''}</p>`));
+      <p>${u.note}<br>体力 ${bigNum(defOf(u).hp * power)}　攻撃 ${bigNum(defOf(u).atk * power)}　ひらめき ${u.cost}${ab ? '<br>' + ab : ''}</p>`));
     const acts = el('div', 'acts'), inTeam = save.team.includes(u.id), max = lv >= RULES.maxLevel;
     const t = button(inTeam ? '編成中' : '編成する', () => toggleTeam(u.id), inTeam ? 'in' : '');
     t.disabled = !inTeam && save.team.length >= RULES.teamSize;
@@ -632,7 +634,7 @@ $('adminStages').onclick = () => adminDo('全ステージを開きました（�
 $('adminUnits').onclick = () => adminDo('全文具が仲間になりました', () => UNITS.forEach(u => { if (!save.owned.includes(u.id)) joinUnit(u.id); }));
 $('adminLevels').onclick = () => adminDo('仲間の文具を最大レベルにしました', () => save.owned.forEach(id => { save.levels[id] = RULES.maxLevel; }));
 $('adminMedals').onclick = () => adminDo('はなまるメダル50枚と、金のメダル10枚をもらいました', () => { save.medals = Math.min(99999, save.medals + 50); save.gold = Math.min(99999, save.gold + 10); });
-$('adminThird').onclick = () => adminDo('仲間の文具を、全員 第三形態にしました', () => { for (const id of save.owned) save.levels[id] = RULES.maxLevel; save.third = [...save.owned]; });
+$('adminThird').onclick = () => adminDo('仲間の文具を、全員いちばん上の形態にしました', () => { for (const id of save.owned) { save.levels[id] = RULES.maxLevel; if (maxForm(unitOf(id)) > 2) save.forms[id] = maxForm(unitOf(id)); } save.third = [...save.owned]; });
 $('adminOut').onclick = () => { isAdmin = false; $('admin').close(); };
 $('adminClose').onclick = $('adminClose2').onclick = $('callClose').onclick = () => $('admin').close();
 document.querySelectorAll('.adminBtn').forEach(b => b.onclick = openAdmin);
@@ -650,7 +652,7 @@ function startBattle(i, event, from) {
   stageNo = i; eventNow = event || null; playing = from || 'main';
   const stage = eventNow ? eventStage(eventNow.ev, eventNow.lv) : ROUTES[playing].stages[i];
   show('battle');
-  battle = new Battle(stage, save.levels, eventNow ? EVENT_LEVELS[eventNow.lv].hpStage : playing === 'story' ? i * 2.5 : playing === 'super' ? STAGES.length : i, { up: save.up, foe: save.foe, team: save.team.map(unitOf), third: save.third });
+  battle = new Battle(stage, save.levels, eventNow ? EVENT_LEVELS[eventNow.lv].hpStage : playing === 'story' ? i * 2.5 : playing === 'super' ? STAGES.length : i, { up: save.up, foe: save.foe, team: save.team.map(unitOf), third: save.third, forms: save.forms });
   $('foeLabel').textContent = save.foe > 1 ? `ゴミ箱の砦（敵${save.foe}倍）` : 'ゴミ箱の砦';
   paused = false; effects = []; shake = 0; bossOn = false; stock = 0;
   camX = 0; setFollow(true);
@@ -767,7 +769,7 @@ function endStory() {
   let text = `シール${got}枚と、はなまるメダル${m.medal}枚をもらった！${gold ? `\n金のメダルも${gold}枚手に入れた！` : ''}`;
   if (first && save.story < STORY.length && save.story % 3 === 0) text += `\n「${STORY_CHAPTERS[save.story / 3].name.replace('　', ' ')}」が始まる！`;
   const ready = save.owned.filter(id => evoState(unitOf(id)) === 'ready').length;
-  if (ready) text += `\n第三形態に進化できる文具が${ready}体いる！`;
+  if (ready) text += `\n次の姿に進化できる文具が${ready}体いる！`;
   const last = i + 1 >= STORY.length;
   const done = () => popup(last ? 'はなまる、いただきました！' : 'きれいになった！', text, [...(last ? [] : [['次のステージ', () => sortie(i + 1, 'story')]]), ['作戦ノートへ', () => show('prep')], ['進化する', () => { show('prep'); openTab('team'); openEvolve(); }]]);
   if (last && first) openTalk(STORY_END, done); else done();
@@ -996,7 +998,7 @@ function drawAllTags() {
     if (f.x < camX - 60 || f.x > camX + viewW + 60 || seen.some(s => s.id === f.def.id && Math.abs(s.x - f.x) < (f.side === 1 ? 90 : 40))) continue;
     seen.push({ id: f.def.id, x: f.x });
     const tags = f.side === -1 ? f.def.type.map(t => TYPES[t]) : [...allyTags(f.def.strong), ...allyTags(f.def.guard, true)], half = tagWidth(tags) / 2;
-    let y = GROUND - (f.def.boss ? 218 : isStar(f.def) ? 168 : f.evo === 2 ? 158 : 137);
+    let y = GROUND - (f.def.boss ? 218 : isStar(f.def) ? (f.evo > 2 ? 206 + (f.evo - 3) * 10 : 168) : f.evo === 2 ? 158 : 137);
     while (placed.some(p => Math.abs(p.x - f.x) < p.half + half + 3 && Math.abs(p.y - y) < 18) && y > 60) y -= 19;
     placed.push({ x: f.x, y, half });
     drawTags(tags, f.x, y);
@@ -1017,7 +1019,7 @@ function drawTags(types, x, y) {
 
 const AURA = { yotobari: '#a08bff', yukishiro: '#d8f3ff', hoshiochi: '#ffb347', randcut: '#ff5a6a' };
 function drawFighter(f) {
-  const lane = (f.id * 7) % 22, y = GROUND + lane - 4, boss = f.def.boss, s = boss ? 1.25 : [1, 1.08, 1.16][f.evo] || 1;
+  const lane = (f.id * 7) % 22, y = GROUND + lane - 4, boss = f.def.boss, s = boss ? 1.25 : f.evo > 2 ? 1.16 + (f.evo - 2) * 0.03 : [1, 1.08, 1.16][f.evo] || 1;
   let x = f.x, rot = 0, bob = 0, frame = 0;
   if (watched()) { /* 先生が見ている間は、ただの文房具のふり */ }
   else if (f.state === 'knock') { rot = -f.side * 0.35; bob = -Math.sin((0.35 - f.t) / 0.35 * Math.PI) * 34; }
@@ -1026,7 +1028,7 @@ function drawFighter(f) {
   else if (f.state === 'windup') rot = -f.side * 0.22;
   else if (f.rest > f.def.interval - 0.15) { x += f.side * 14; rot = f.side * 0.24; }
   if (isStar(f.def)) {                                // 限定と伝説レアの足もとの光
-    const r = 62 + Math.sin(battle.time * 4) * 6; g.strokeStyle = AURA[f.def.id]; g.lineWidth = 5; g.globalAlpha = 0.85;
+    const r = 62 + Math.sin(battle.time * 4) * 6; g.strokeStyle = f.evo > 2 ? formColor(f.def.id, f.evo) : AURA[f.def.id]; g.lineWidth = f.evo > 2 ? 8 : 5; g.globalAlpha = 0.85;
     g.beginPath(); g.ellipse(f.x, y + 2, r, r * 0.22, 0, 0, 7); g.stroke(); g.globalAlpha = 1;
   }
   if (f.evo === 2 && !isStar(f.def)) {             // 第三形態の足もとの光
@@ -1082,6 +1084,7 @@ function drawEffects(dt) {
       g.globalAlpha = Math.min(1, (1 - p) * 2);
       g.fillStyle = e.color || '#fff1a8'; g.strokeStyle = INK; g.lineWidth = 6; g.lineJoin = 'round'; g.textAlign = 'center';
       g.font = `900 ${e.size}px "BIZ UDPGothic","Meiryo",sans-serif`;
+      if (e.fixed) { const w = g.measureText(e.text).width, most = viewW * 0.94; if (w > most) g.font = g.font.replace(/[\d.]+px/, e.size * most / w + 'px'); }   // 長い文字は、画面に収まる大きさにする
       g.strokeText(e.text, x, e.y - p * 40); g.fillText(e.text, x, e.y - p * 40);
     }
   }

@@ -57,7 +57,7 @@ async function loadInfo() {
 
 /* 文具を8つまで選ぶ画面 */
 function pickView() {
-  const L = lobby, who = L.who, list = UNITS.filter(u => L.fair ? u.drawer !== 7 : save.owned.includes(u.id));   // 「公平」では、伝説レアは使えない
+  const L = lobby, who = L.who, formIn = id => Math.min(2, formOf(id)), list = UNITS.filter(u => L.fair ? u.drawer !== 7 : save.owned.includes(u.id));   // 「公平」では、伝説レアは使えない
   if (!L.picks[who]) { const first = who ? STARTER : save.team; L.picks[who] = first.filter(id => list.some(u => u.id === id)); if (!L.picks[who].length) L.picks[who] = list.slice(0, 3).map(u => u.id); }
   const mine = L.picks[who], name = L.kind === 'local' ? (who ? '右（赤）の人' : '左（青）の人') : 'あなた';
   const grid = el('div', 'pickGrid');
@@ -70,8 +70,8 @@ function pickView() {
       renderDuel();
     }, 'pickUnit');
     b.setAttribute('aria-pressed', mine.includes(u.id));
-    b.append(icon(u.id, L.fair ? VERSUS.level >= RULES.evoLevel : formOf(u.id)));
-    b.insertAdjacentHTML('beforeend', `<span>${L.fair ? u.name : nameOf(u)}</span><strong>${u.cost}</strong>`);
+    b.append(icon(u.id, L.fair ? VERSUS.level >= RULES.evoLevel : formIn(u.id)));
+    b.insertAdjacentHTML('beforeend', `<span>${L.fair ? u.name : formName(u, formIn(u.id))}</span><strong>${u.cost}</strong>`);
     b.title = u.note;
     return b;
   };
@@ -80,7 +80,7 @@ function pickView() {
   const ok = button(L.kind === 'local' && !who ? '決定（次は右の人）' : L.kind === 'online' ? '準備OK' : '対戦を始める', () => donePick(), 'primary');
   ok.disabled = !mine.length;
   const bar = el('div', 'pickBar'); bar.append(el('span', '', `<b>${name}</b>の文具　${mine.length} / ${RULES.teamSize}`), ok);
-  return [el('h2', '', '出撃する文具を選ぶ'), el('p', 'note', `下の数字は呼ぶ値段です。安い文具と高い文具をまぜるのがこつ。${L.fair ? '' : '（育てたLvと姿のまま戦います）'}`), bar, chosen, el('h3', '', 'この中から選ぶ'), ranks, grid, ...more, el('p', 'duelNote', L.note)];
+  return [el('h2', '', '出撃する文具を選ぶ'), el('p', 'note', `下の数字は呼ぶ値段です。安い文具と高い文具をまぜるのがこつ。${L.fair ? '' : '（育てたLvと姿のまま戦います。第四形態から先の文具は、対戦では第三形態になります）'}`), bar, chosen, el('h3', '', 'この中から選ぶ'), ranks, grid, ...more, el('p', 'duelNote', L.note)];
 }
 function donePick() {
   const L = lobby, levels = Object.fromEntries(L.picks[L.who].map(id => [id, levelOf(id)])), team = cleanTeam({ ids: L.picks[L.who], levels, third: save.third }, L.fair);

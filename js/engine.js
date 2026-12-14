@@ -13,6 +13,7 @@ class Battle {
     this.itemCd = 0;
     this.robot = null;                        // 自動そうさ { on, team, t }
     this.third = (opts && opts.third) || [];  // 第三形態になっている文具
+    this.forms = (opts && opts.forms) || {};  // 第四形態より先に進んだ文具の、姿の番号
     this.teacher = stage.teacher ? { state: 'write', t: stage.teacher } : null;   // 授業中ストーリーの先生
     this.sniper = 0;                          // 次にスナイパーが撃つまでの秒数（0 は不在）
     this.team = (opts && opts.team) || [];
@@ -54,10 +55,10 @@ class Battle {
   }
   summon(def) {
     if (!this.canSummon(def)) return false;
-    const lv = this.levels[def.id] || 1, third = this.third.includes(def.id);
+    const lv = this.levels[def.id] || 1, third = this.third.includes(def.id), form = third ? Math.max(2, Math.min(maxForm(def), this.forms[def.id] || 2)) : lv >= RULES.evoLevel ? 1 : 0;
     this.idea -= def.cost;
     this.cooldown[def.id] = this.cdOf(def);
-    this.addFighter(third ? def.third : def, 1, this.baseL + 25, powerOf(lv, third), third ? 2 : lv >= RULES.evoLevel ? 1 : 0);
+    this.addFighter(formDef(def, form), 1, this.baseL + 25, powerOf(lv, third), form);
     this.events.push({ type: 'summon', id: def.id });
     return true;
   }
@@ -204,7 +205,7 @@ class Battle {
     return n;
   }
 
-  /* evo：0=第一形態 1=第二形態 2=第三形態 */
+  /* evo：姿の番号。0=はじめの姿 1=第二形態 2=第三形態 … */
   addFighter(def, side, x, mag, evo) {
     this.fighters.push({
       id: this.nextId++, def, side, x, evo: evo || 0,
