@@ -10,6 +10,8 @@ const unitMap = new Map(UNITS.map(u => [u.id, u])), unitOf = id => unitMap.get(i
 const SAVE_KEY = 'bungu-sensen-v2', OLD_KEY = 'bungu-sensen-v1';
 const newSave = () => ({ cleared: 0, stickers: 0, levels: {}, owned: [], team: [], pulls: 0, foe: 1, allEvents: false, gachaEvent: '',
   sup: 0,                                              // 超スーパー激ムズコースの進み
+  rebel: 0, holy: 0,                                   // 神への反逆編と、聖夜の破壊神の進み（rebel.js）
+  godForm: 0, godSkin: false,                          // 破壊の神の姿（1=反乱した破壊神）と、クリスマスの衣装を着ているか
   wait: 0,                                             // 前の版で、章のボスを倒して止まっていたステージ（boss.js の openWaiting が開く）
   giftNo: 0,                                           // 最後に受け取った贈り物の番号（boss.js）
   forms: {},                                           // 第四形態より先に進んだ文具の、姿の番号（3=第四形態）
@@ -29,6 +31,8 @@ function cleanSave(raw) {
   s.pulls = num(raw.pulls, 9999999);
   s.giftNo = num(raw.giftNo, 1e12);
   s.sup = num(raw.sup, SUPER.length);
+  s.rebel = num(raw.rebel, REBEL.length); s.holy = num(raw.holy, HOLY.length);
+  s.godForm = s.rebel >= REBEL.length && raw.godForm === 1 ? 1 : 0; s.godSkin = s.holy >= HOLY.length && raw.godSkin === true;
   if (raw.wait === s.cleared + 1 && s.cleared % 5 === 4) s.wait = raw.wait;
   for (const u of UNITS) { const lv = num((raw.levels || {})[u.id], RULES.maxLevel); if (lv > 1) s.levels[u.id] = lv; }
   s.owned = ids(raw.owned); s.team = ids(raw.team);
@@ -58,6 +62,10 @@ let save = newSave();                                  // パスワードで入�
 tidySave();
 /* 破壊の神は、第2章「床の大平原」をクリアした人のところに、いつもいる */
 const hasGod = () => save.cleared >= GOD.stage;
+/* 破壊の神の、いまの姿（絵の名前・名前・ダメージ）。反乱した破壊神への進化と、衣装で変わる */
+const godNow = () => { const r = save.godForm === 1; return { rebel: r, id: save.godSkin ? (r ? 'hanranxmas' : 'hakaixmas') : r ? GOD.rebel.id : GOD.id, name: r ? GOD.rebel.name : GOD.name, damage: r ? GOD.rebel.damage : GOD.damage, note: r ? GOD.rebel.note : GOD.note }; };
+const canRebel = () => save.rebel >= REBEL.length && save.godForm !== 1;
+const hasSkin = () => save.holy >= HOLY.length;
 const levelOf = id => save.levels[id] || 1;
 /* いまの姿の番号。0=はじめの姿 1=第二形態 2=第三形態 3=第四形態 … */
 const formOf = id => save.third.includes(id) ? save.forms[id] || 2 : levelOf(id) >= RULES.evoLevel ? 1 : 0;
@@ -135,42 +143,49 @@ function renderPrep() {
 }
 
 /* ---------- ステージの地図 ---------- */
-/* 冒険は3つ。進み具合は別々に記録する（key は save の中の名前、per は1章のステージ数） */
+/* 冒険は5つ。進み具合は別々に記録する（key は save の中の名前、per は1章のステージ数、
+   hp はペン立ての体力を決める数、open は遊べる条件、note はボタンの小さな説明） */
 const ROUTES = {
-  main:  { name: '図かんの旅', key: 'cleared', stages: STAGES, chapters: CHAPTERS, per: 5, nodes: [[10, 68], [30, 44], [50, 70], [69, 44], [88, 60]] },
-  story: { name: '授業中ストーリー', key: 'story', stages: STORY, chapters: STORY_CHAPTERS, per: 3, nodes: [[17, 66], [50, 42], [83, 62]] },
-  super: { name: '超スーパー激ムズコース', key: 'sup', stages: SUPER, chapters: SUPER_CHAPTERS, per: 7, nodes: [[8, 70], [22, 42], [36, 70], [50, 42], [64, 70], [78, 42], [92, 66]] }
+  main:  { name: '図かんの旅', key: 'cleared', stages: STAGES, chapters: CHAPTERS, per: 5, nodes: [[10, 68], [30, 44], [50, 70], [69, 44], [88, 60]], hp: i => i, note: () => '' },
+  story: { name: '授業中ストーリー', key: 'story', stages: STORY, chapters: STORY_CHAPTERS, per: 3, nodes: [[17, 66], [50, 42], [83, 62]], hp: i => i * 2.5, note: () => '・進化メダルがもらえる' },
+  rebel: { name: '神への反逆編', key: 'rebel', stages: REBEL, chapters: REBEL_CHAPTERS, per: 5, nodes: [[10, 44], [30, 70], [50, 42], [70, 70], [89, 44]], hp: i => 20 + i * 1.5, open: hasGod, end: REBEL_END, note: () => hasGod() ? '・全部クリアで破壊の神が進化' : `・ステージ${GOD.stage}クリアで開く` },
+  super: { name: '超スーパー激ムズコース', key: 'sup', stages: SUPER, chapters: SUPER_CHAPTERS, per: 7, nodes: [[8, 70], [22, 42], [36, 70], [50, 42], [64, 70], [78, 42], [92, 66]], hp: () => STAGES.length, note: () => `・1回だけ挑戦できる・シール${SUPER[Math.min(save.sup, SUPER.length - 1)].reward}枚` },
+  holy:  { name: '聖夜の破壊神', key: 'holy', stages: HOLY, chapters: HOLY_CHAPTERS, per: 5, nodes: [[10, 66], [30, 42], [50, 68], [70, 42], [89, 60]], hp: i => 8 + i * 3, open: () => openEvents().some(e => e.id === 'xmas'), end: HOLY_END, note: () => hasSkin() ? '・クリスマスのイベント' : '・クリスマスのイベント・全部クリアで破壊の神の衣装がもらえる' }
 };
+const routeOpen = k => !ROUTES[k].open || ROUTES[k].open();
 let route = 'main';                                    // 地図に出している冒険
 let chapterNo = 0;                                     // 地図に出している章
 /* まだクリアしていない、いちばん先のステージを選ぶ */
-function goFront() { const R = ROUTES[route]; picked = Math.min(save[R.key], R.stages.length - 1); chapterNo = Math.floor(picked / R.per); pickedEvent = null; }
+function goFront() { if (!routeOpen(route)) route = 'main'; const R = ROUTES[route]; picked = Math.min(save[R.key], R.stages.length - 1); chapterNo = Math.floor(picked / R.per); pickedEvent = null; }
 function routeTabs() {
   const box = el('div', 'routes');
   for (const k in ROUTES) {
-    const R = ROUTES[k], b = button(`<strong>${R.name}</strong><small>${save[R.key]} / ${R.stages.length} クリア${k === 'story' ? '・進化メダルがもらえる' : k === 'super' ? `・1回だけ挑戦できる・シール${SUPER[Math.min(save.sup, SUPER.length - 1)].reward}枚` : ''}</small>`, () => { route = k; goFront(); renderStages(); }, k);
-    b.setAttribute('aria-pressed', k === route);
+    if (k === 'holy' && !routeOpen(k)) continue;        // 季節のコースは、開いているときだけ出す
+    const R = ROUTES[k], b = button(`<strong>${R.name}</strong><small>${save[R.key]} / ${R.stages.length} クリア${R.note()}</small>`, () => { route = k; goFront(); renderStages(); }, k);
+    b.setAttribute('aria-pressed', k === route); b.disabled = !routeOpen(k);
     box.append(b);
   }
   return box;
 }
 /* 進化メダルのもらえる数。2回目からは少なめ。金のメダルは確率で出る */
 const medalFor = i => i < save.story ? { medal: Math.ceil(STORY[i].medal / 3), gold: 0, maybe: STORY[i].gold } : { medal: STORY[i].medal, gold: STORY[i].gold, maybe: 0 };
-/* 出撃。ストーリーの初めてのステージは、先にお話を見せる */
+/* 出撃。お話のあるステージは、初めてのときだけ先にお話を見せる */
 function sortie(i, from) {
-  if (from === 'story' && i >= save.story) openTalk(STORY[i].talk, () => startBattle(i, null, 'story'));
+  const R = ROUTES[from], talk = R.stages[i].talk;
+  if (talk && i >= save[R.key]) openTalk(talk, () => startBattle(i, null, from));
   else startBattle(i, null, from);
 }
 function renderStages() {
+  if (!routeOpen(route)) goFront();                    // 季節のコースが終わったとき
   const R = ROUTES[route], { stages, chapters, per, nodes } = R, cleared = save[R.key], story = route === 'story', sup = route === 'super';
-  const tabs = el('div', 'chapterTabs' + (story ? ' six' : '')); tabs.hidden = sup;
+  const tabs = el('div', 'chapterTabs' + (story ? ' six' : route === 'rebel' ? ' four' : '')); tabs.hidden = chapters.length < 2;
   chapters.forEach((c, i) => {
     const b = button(`${c.name.replace('　', '<br>')}`, () => { chapterNo = i; pickedEvent = null; if (i * per <= cleared) picked = Math.min(cleared, i * per + per - 1); renderStages(); });
     b.style.setProperty('--c', c.color); b.setAttribute('aria-pressed', i === chapterNo);
     if (i * per > cleared) b.classList.add('shut');
     tabs.append(b);
   });
-  const lead = story ? [el('p', 'storyLead', `授業中も、机の上では戦いが始まっている。先生に見つからないように進もう！<br>${medalHtml()}`)] : sup ? [el('p', 'superLead', '<b>いちばん強い文具をそろえた人だけが挑める、7つのコース。</b><br>クリアしたコースは、もう一度できない。「特攻！ランドセルカッター！」の「最後のボスを数発で倒す」力も、ここのボスには効かない。<br><b>7コースすべてクリアすると、化け物級の「秘伝レア」が仲間になる！</b>')] : openEvents().map(eventBanner);
+  const lead = story ? [el('p', 'storyLead', `授業中も、机の上では戦いが始まっている。先生に見つからないように進もう！<br>${medalHtml()}`)] : sup ? [el('p', 'superLead', '<b>いちばん強い文具をそろえた人だけが挑める、7つのコース。</b><br>クリアしたコースは、もう一度できない。「特攻！ランドセルカッター！」の「最後のボスを数発で倒す」力も、ここのボスには効かない。<br><b>7コースすべてクリアすると、化け物級の「秘伝レア」が仲間になる！</b>')] : R.end ? [skyLead(route)] : openEvents().map(eventBanner);
   $('chapters').replaceChildren(routeTabs(), ...worldBanner(), ...lead, tabs, ...chapters.map((c, ci) => {
     if (ci !== chapterNo) return '';
     const box = el('div', 'chapter' + (ci * per > cleared ? ' shut' : ''),
@@ -197,11 +212,53 @@ function renderStages() {
     el('p', '', s.tip),
     el('p', 'note', `ごほうび：シール${stickerFor(picked, route)}枚${m ? `、はなまるメダル${m.medal}枚${m.gold ? `、金のメダル${m.gold}枚` : ''}${m.maybe ? `、金のメダル${m.maybe}枚（${percent(RULES.goldAgain)}の確率）` : ''}` : ''}${done ? '（クリア済み）' : ''}`),
     ...(save.foe > 1 ? [el('p', 'foeNote', `敵の強さ：${foeName()}（${save.foe}倍）　シールも${save.foe}倍`)] : []),
-    foes, button('出撃', () => sortie(picked, route), 'primary'), ...(story ? [button('お話を読む', () => openTalk(s.talk, () => {})), ...(cleared >= STORY.length ? [button('エンディングを見る', () => openTalk(STORY_END, () => {}))] : [])] : []), teamBox(s));
+    foes, button('出撃', () => sortie(picked, route), 'primary'), ...(s.talk ? [button('お話を読む', () => openTalk(s.talk, () => {}))] : []), ...((story || R.end) && cleared >= stages.length ? [button('エンディングを見る', () => openTalk(story ? STORY_END : R.end, () => {}))] : []), teamBox(s));
+}
+/* 神への反逆編・聖夜の破壊神の、地図の上に出す説明 */
+function skyLead(k) {
+  const box = el('div', 'skyLead ' + k), text = el('div');
+  if (k === 'rebel') {
+    box.append(icon(save.godForm === 1 ? godNow().id : GOD.rebel.id), text);
+    text.innerHTML = `<b>古い文房具を捨てようとする神々に、破壊の神がそむいた。</b><br>${REBEL.length}ステージをすべてクリアすると、破壊の神を「${GOD.rebel.name}」に進化できる。シール${GOD.cost}枚のまま、画面の敵全員に${bigNum(GOD.rebel.damage)}ダメージ！`;
+    if (canRebel()) text.append(button(`「${GOD.rebel.name}」に進化する`, evolveGod, 'primary'));
+    else if (save.godForm === 1) text.append(el('p', '', '進化ずみ。戦闘中の空で、あなたを待っている。'));
+  } else {
+    box.append(icon(save.godForm === 1 ? 'hanranxmas' : 'hakaixmas'), text);
+    text.innerHTML = `<b>クリスマスのイベント！ うばわれたプレゼントを取りかえそう。</b><br>${HOLY.length}ステージをすべてクリアすると、破壊の神の「${GOD.skin}」がもらえる。${hasGod() ? '' : `（破壊の神は、ステージ${GOD.stage}のクリアで仲間になる）`}`;
+    if (hasSkin()) text.append(skinPick());
+  }
+  return box;
+}
+/* 衣装を着がえるボタン */
+function skinPick() {
+  const row = el('div', 'row skinPick');
+  for (const [on, name] of [[false, 'いつもの姿'], [true, GOD.skin]]) { const b = button(name, () => { save.godSkin = on; store(); Sound.play('note'); renderPrep(); }); b.setAttribute('aria-pressed', save.godSkin === on); row.append(b); }
+  return row;
+}
+/* 破壊の神を、反乱した破壊神に進化させる */
+function evolveGod() {
+  if (!canRebel()) return;
+  save.godForm = 1; store(); Sound.start(); Sound.play('win');
+  if (battle) show('prep'); else renderPrep();
+  openTalk(REBEL_BORN, () => {});
+}
+/* 神への反逆編・聖夜の破壊神のクリア */
+function endSky() {
+  const k = playing, R = ROUTES[k], i = stageNo, first = i >= save[R.key], got = stickerFor(i, k), last = i + 1 >= R.stages.length, home = ['作戦ノートへ', () => show('prep')];
+  save.stickers += got;
+  if (first) save[R.key] = i + 1;
+  let text = `シールを${got}枚もらった！`;
+  if (first && !last && (i + 1) % R.per === 0) text += `\n「${R.chapters[(i + 1) / R.per].name.replace('　', ' ')}」が始まる！`;
+  if (first && last && k === 'rebel') text += `\n神への反逆編、${R.stages.length}ステージすべてクリア！\n破壊の神を「${GOD.rebel.name}」に進化できるようになった！`;
+  if (first && last && k === 'holy') { save.godSkin = true; text += `\n破壊の神の「${GOD.skin}」をもらった！${hasGod() ? '\nもう着ている。「編成・強化」の文具ずかんで、いつでも着がえられる。' : `\nステージ${GOD.stage}をクリアして破壊の神を仲間にすると、着た姿で来てくれる。`}`; }
+  store();
+  const done = () => popup(last && first ? (k === 'rebel' ? '反逆、成功！！' : 'メリークリスマス！') : 'きれいになった！', text, [...(last ? [] : [['次のステージ', () => sortie(i + 1, k)]]), ...(k === 'rebel' && canRebel() ? [['進化させる', evolveGod]] : []), home]);
+  if (last && first) openTalk(R.end, done); else done();
+  if ($('talk').open) $('talk').onclose = () => { $('talk').onclose = null; done(); };   // Esc キーで閉じても、結果は見せる
 }
 /* 第2章の地図の下に出す、破壊の神のお知らせ */
 function godHint() {
-  const d = el('div', 'godHint'); d.append(icon(GOD.id), el('p', '', hasGod() ? `<strong>限定キャラ「${GOD.name}」が仲間になっている！</strong><br>戦闘中、空にいるこの姿をタップすると力を貸してくれる。` : `<strong>ステージ${GOD.stage}をクリアすると、限定キャラ「${GOD.name}」が必ず仲間になる！</strong><br>ガチャでは手に入らない。`));
+  const d = el('div', 'godHint'); d.append(icon(godNow().id), el('p', '', hasGod() ? `<strong>限定キャラ「${godNow().name}」が仲間になっている！</strong><br>戦闘中、空にいるこの姿をタップすると力を貸してくれる。` : `<strong>ステージ${GOD.stage}をクリアすると、限定キャラ「${GOD.name}」が必ず仲間になる！</strong><br>ガチャでは手に入らない。`));
   return d;
 }
 function foesBox(s) {
@@ -351,7 +408,7 @@ function renderUnitList() {
     .sort((a, b) => order.indexOf(rankOf(a)) - order.indexOf(rankOf(b)) || has(b) - has(a) || levelOf(b.id) - levelOf(a.id));
   const out = []; let r = 0;
   for (const u of list.slice(0, listMax)) { if (rankOf(u) !== r) { r = rankOf(u); out.push(el('h3', '', RANK[r])); } out.push(unitRow(u)); }
-  if ((!rankPick || rankPick === 6) && !typePick && GOD.name.includes(word)) out.unshift(el('h3', '', '戦場の空にいる限定キャラ'), godRow());
+  if ((!rankPick || rankPick === 6) && !typePick && (GOD.name + ' ' + godNow().name).includes(word)) out.unshift(el('h3', '', '戦場の空にいる限定キャラ'), godRow());
   if (!out.length) out.push(el('p', 'note', 'あてはまる文具はありません。'));
   if (list.length > listMax) out.push(button(`もっと見る（あと${list.length - listMax}体）`, () => { listMax += 60; renderUnitList(); }, 'more'));
   $('unitList').replaceChildren(...out);
@@ -362,11 +419,15 @@ $('findUnit').oninput = () => { findText = $('findUnit').value; listMax = 60; re
 const isFamous = u => u.drawer >= 7;
 /* 長い名前の一覧を、はじめの数体だけにする */
 const someNames = list => list.slice(0, 8).map(u => u.name).join('、') + (list.length > 8 ? ` など全${list.length}体` : '');
-/* 破壊の神の説明。編成しなくてよいので、ボタンは無い */
+/* 破壊の神の説明。編成しなくてよいので、ボタンは進化と着がえだけ */
 function godRow() {
-  const row = el('div', 'unit god' + (hasGod() ? '' : ' famous'));
-  row.append(icon(GOD.id), el('div', '', `<strong>${GOD.name}</strong> <span class="notYet${hasGod() ? ' ready' : ''}">${hasGod() ? '仲間になっている' : 'まだ仲間でない'}</span>
-    <p>${GOD.note}<br>編成に入れなくても、戦闘中の空にいる。タップしてシール${GOD.cost}枚を払うと、画面の中にいる敵全員に${bigNum(GOD.damage)}ダメージ。砦には当たらない。2人対戦には出てこない。</p><p class="howGet">${hasGod() ? '編成しなくてよい' : `仲間にするには：ステージ${GOD.stage}（${CHAPTERS[GOD.stage / 5 - 1].name.split('　')[1]}の最後）をクリアすると必ずもらえる。ガチャには出ない`}</p>`));
+  const row = el('div', 'unit god' + (hasGod() ? '' : ' famous')), G = godNow();
+  row.append(icon(G.id), el('div', '', `<strong>${G.name}</strong> <span class="notYet${hasGod() ? ' ready' : ''}">${hasGod() ? '仲間になっている' : 'まだ仲間でない'}</span>
+    <p>${G.note}<br>編成に入れなくても、戦闘中の空にいる。タップしてシール${GOD.cost}枚を払うと、画面の中にいる敵全員に${bigNum(G.damage)}ダメージ。砦には当たらない。2人対戦には出てこない。</p><p class="howGet">${hasGod() ? '編成しなくてよい' : `仲間にするには：ステージ${GOD.stage}（${CHAPTERS[GOD.stage / 5 - 1].name.split('　')[1]}の最後）をクリアすると必ずもらえる。ガチャには出ない`}</p>${G.rebel ? '' : `<p>「神への反逆編」を${REBEL.length}ステージともクリアすると、「${GOD.rebel.name}」（${bigNum(GOD.rebel.damage)}ダメージ）に進化できる。いま ${save.rebel} / ${REBEL.length}</p>`}`));
+  const acts = el('div', 'acts');
+  if (hasGod() && canRebel()) acts.append(button(`「${GOD.rebel.name}」に進化する`, evolveGod, 'evo ready'));
+  if (hasSkin()) acts.append(skinPick());
+  if (acts.childNodes.length) row.append(acts);
   return row;
 }
 function unitRow(u) {
@@ -521,7 +582,7 @@ $('btnPullS').onclick = () => pull(1, 4);
 /* ---------- セーブ画面 ----------
    ふだんは自動セーブ。ここでは3つの枠への保存と、ファイルへの書き出しができる */
 const SLOTS = [1, 2, 3], slotKey = n => `${playerKey(player.id)}-slot-${n}`;   // 枠も人ごとに分ける
-const summary = s => `ステージ${s.cleared}までクリア${s.story ? `・授業中${s.story}` : ''}・仲間${s.owned.length}種類・シール${s.stickers}枚`;
+const summary = s => `ステージ${s.cleared}までクリア${s.story ? `・授業中${s.story}` : ''}${s.rebel ? `・反逆編${s.rebel}` : ''}・仲間${s.owned.length}種類・シール${s.stickers}枚`;
 const dateText = t => { const d = new Date(t); return isNaN(d) ? '' : d.toLocaleString('ja-JP', { dateStyle: 'medium', timeStyle: 'short' }); };
 const sayS = text => { $('saveMsg').textContent = text; };
 
@@ -606,6 +667,17 @@ $('adminLock').onsubmit = e => {
 };
 $('admin').addEventListener('close', () => { if (pausedForAdmin && battle && paused) togglePause(); pausedForAdmin = false; });
 
+/* 戦闘中の管理者の機能を使ってよいか。運営のアカウントで、パスワードを入れたあとの、1人用の戦いだけ */
+const canCheat = () => isAdmin && player.boss && !!battle && !duel && !battle.result;
+$('cheatKill').onclick = () => {
+  if (!canCheat()) return;
+  const n = battle.clearFoes(camX - 30, camX + viewW + 30);
+  if (!n) { $('adminMsg').textContent = '画面の中に敵がいません。'; return; }
+  Sound.play('boom'); shake = 12; $('admin').close();   // 閉じると時間が動き出し、敵がいっせいに倒れる
+};
+$('cheatIdea').onclick = () => { if (!canCheat()) return; battle.fillIdea(); Sound.play('note'); $('adminMsg').textContent = `お金（ひらめき）を ${battle.ideaMax()} まで増やしました。`; };
+$('cheatNote').onclick = () => { if (!canCheat()) return; battle.fullNote(); Sound.play('note'); $('adminMsg').textContent = `ノートを最大Lvにしました。お金は ${battle.ideaMax()} までためられます。`; };
+
 /* 戦闘中に敵を呼ぶ画面 */
 let callCount = 1, callNear = false;
 function renderCall() {
@@ -628,7 +700,7 @@ function renderCall() {
   $('callFoes').replaceChildren(...all.filter(e => !e.boss).map(cardOf));
 }
 function callFoe(e) {
-  if (!isAdmin || !battle) return;
+  if (!canCheat()) return;
   const n = battle.callEnemy(e.id, callCount, callNear ? battle.lamp.x : null);
   if (n) Sound.play('summon');
   $('adminMsg').textContent = n ? `「${e.name}」を${n}体呼びました。閉じると動き出します。` : 'いまは呼べません。';
@@ -657,7 +729,7 @@ $('adminItems').onclick = () => adminDo('アイテムを10個ずつもらいま�
 $('adminEvents').onclick = () => adminDo(save.allEvents ? 'イベントと限定ガチャを、今月のものだけに戻しました' : '全イベントと全限定ガチャを開きました', () => { save.allEvents = !save.allEvents; pickedEvent = null; });
 $('adminUps').onclick = () => adminDo('設備をすべて最大レベルにしました', () => { for (const k in UPGRADES) save.up[k] = RULES.maxUpgrade; });
 document.querySelectorAll('[data-gift]').forEach(b => b.onclick = () => adminDo('シールを' + b.dataset.gift + '枚もらいました', () => { save.stickers += Number(b.dataset.gift); }));
-$('adminStages').onclick = () => adminDo('全ステージを開きました（授業中ストーリーも）', () => { save.cleared = STAGES.length; save.story = STORY.length; save.wait = 0; });
+$('adminStages').onclick = () => adminDo('全ステージを開きました（授業中ストーリー・神への反逆編・聖夜の破壊神も）', () => { save.cleared = STAGES.length; save.story = STORY.length; save.rebel = REBEL.length; save.holy = HOLY.length; save.wait = 0; });
 $('adminUnits').onclick = () => adminDo('全文具が仲間になりました', () => UNITS.forEach(u => { if (!save.owned.includes(u.id)) joinUnit(u.id); }));
 $('adminLevels').onclick = () => adminDo('仲間の文具を最大レベルにしました', () => save.owned.forEach(id => { save.levels[id] = RULES.maxLevel; }));
 $('adminMedals').onclick = () => adminDo('はなまるメダル50枚と、金のメダル10枚をもらいました', () => { save.medals = Math.min(99999, save.medals + 50); save.gold = Math.min(99999, save.gold + 10); });
@@ -679,7 +751,7 @@ function startBattle(i, event, from) {
   stageNo = i; eventNow = event || null; playing = from || 'main';
   const stage = eventNow ? eventStage(eventNow.ev, eventNow.lv) : ROUTES[playing].stages[i];
   show('battle');
-  battle = new Battle(stage, save.levels, eventNow ? EVENT_LEVELS[eventNow.lv].hpStage : playing === 'story' ? i * 2.5 : playing === 'super' ? STAGES.length : i, { up: save.up, foe: save.foe, team: save.team.map(unitOf), third: save.third, forms: save.forms });
+  battle = new Battle(stage, save.levels, eventNow ? EVENT_LEVELS[eventNow.lv].hpStage : ROUTES[playing].hp(i), { up: save.up, foe: save.foe, team: save.team.map(unitOf), third: save.third, forms: save.forms });
   $('foeLabel').textContent = save.foe > 1 ? `ゴミ箱の砦（敵${save.foe}倍）` : 'ゴミ箱の砦';
   paused = false; effects = []; shake = 0; bossOn = false; stock = 0;
   camX = 0; setFollow(true);
@@ -702,7 +774,7 @@ function startBattle(i, event, from) {
     return { it, b, num: b.querySelector('b'), cool: b.querySelector('.cool') };
   });
   $('items').replaceChildren(...itemBtns.map(x => x.b));
-  $('god').hidden = !hasGod(); godSay('');
+  $('god').hidden = !hasGod(); paintGod(); godSay('');
   $('tip').textContent = stage.tip;
   $('tip').style.opacity = 1;
   resize();
@@ -729,11 +801,19 @@ function godSay(text) { clearTimeout(godTimer); $('godSay').textContent = text; 
 function callGod() {
   if (!battle || duel || paused || battle.result || !hasGod() || watched() || battle.godCd > 0) return;
   if (save.stickers < GOD.cost) { Sound.play('warn'); return godSay(`シールが足りない（あと${GOD.cost - save.stickers}枚）`); }
-  if (!battle.godStrike(camX - 30, camX + viewW + 30)) return godSay('画面の中に敵がいない');
+  if (!battle.godStrike(camX - 30, camX + viewW + 30, godNow().damage)) return godSay('画面の中に敵がいない');
   godSay(''); save.stickers -= GOD.cost; store();
 }
 $('god').onclick = () => { $('god').blur(); callGod(); };    // blur：このあと Space を押したときに、もう一度押したことにしない
-drawIcon($('godPic'), GOD.id);
+/* 空にいる破壊の神の、絵と名前を、いまの姿にする */
+function paintGod() {
+  const G = godNow(), text = `シール${GOD.cost}枚で、画面の中の敵全員に${bigNum(G.damage)}ダメージ`;
+  drawIcon($('godPic'), G.id);
+  $('godName').textContent = G.name; $('godCost').textContent = GOD.cost + 'シール';
+  $('god').title = `${G.name}：${text}`; $('god').setAttribute('aria-label', `${G.name}に頼む。${text}`);
+  $('god').classList.toggle('rebel', G.rebel);
+}
+paintGod();
 
 function popup(title, text, buttons) {
   $('popTitle').textContent = title;
@@ -749,7 +829,7 @@ function togglePause() {
   paused = !paused;
   if (paused) {
     Sound.stopMusic();
-    popup('一時停止中', `1〜8：文具を呼ぶ　Q：ノート　Space：ぶんちん\nZ X C V B N M G：アイテム${hasGod() ? '　H：破壊の神' : ''}\n←→：ライト　A・D：画面を動かす　P：再開`,
+    popup('一時停止中', `1〜8：文具を呼ぶ　Q：ノート　Space：ぶんちん\nZ X C V B N M G：アイテム${hasGod() ? '　H：' + godNow().name : ''}\n←→：ライト　A・D：画面を動かす　P：再開`,
       [['つづける', togglePause], ['やり直す', retry], ['作戦ノートへ', () => show('prep')]]);
   } else { $('pop').hidden = true; Sound.playSong(songNow()); }
 }
@@ -767,6 +847,7 @@ function endBattle(win) {
   if (eventNow) return endEvent();
   if (playing === 'story') return endStory();
   if (playing === 'super') return endSuper();
+  if (ROUTES[playing].end) return endSky();
   const text = clearMain(stageNo);
   const next = stageNo + 1 < STAGES.length ? [['次のステージ', () => startBattle(stageNo + 1)]] : [];
   popup('きれいになった！', text, [...next, home, ['ガチャへ', () => { show('prep'); openTab('drawer'); }]]);
@@ -784,7 +865,7 @@ function clearMain(i) {
     save.items[gift.id] = Math.min(RULES.itemMax, save.items[gift.id] + 1);
     text += `\nアイテム「${gift.name}」を1つ手に入れた！`;
     if (mate) text += `\n「${mate.name}」が仲間になった！`;
-    if (save.cleared === GOD.stage) text += `\n限定キャラ「${GOD.name}」が仲間になった！\n戦闘中、空にいる姿をタップしよう。`;
+    if (save.cleared === GOD.stage) text += `\n限定キャラ「${GOD.name}」が仲間になった！\n戦闘中、空にいる姿をタップしよう。\n新しい冒険「神への反逆編」も開いた！`;
     if (save.cleared === STAGES.length) text += '\n図かんの旅もこれでおしまい。全ステージクリア、おめでとう！';
     else if (save.cleared % 5 === 0) text += `\n${CHAPTERS[save.cleared / 5].name}が開いた！`;
   }
@@ -950,6 +1031,20 @@ const WORLD = {
     if (k === 0) { dot(g, x + 200, b - 230, 58, '#e0a25c'); g.strokeStyle = '#f5d9a0'; g.lineWidth = 10; g.beginPath(); g.ellipse(x + 200, b - 230, 104, 22, -0.3, 0, 7); g.stroke(); g.save(); g.beginPath(); g.rect(x + 90, b - 330, 220, 96); g.clip(); dot(g, x + 200, b - 230, 58, '#e0a25c'); g.restore(); }
     if (k === 1) { dot(g, x + 240, b - 190, 74, '#4a86c9'); g.save(); g.beginPath(); g.arc(x + 240, b - 190, 74, 0, 7); g.clip(); dot(g, x + 210, b - 220, 30, '#6cc07a'); dot(g, x + 270, b - 160, 34, '#6cc07a'); g.restore(); }
     if (k === 2) { poly(g, [[x + 120, b - 150], [x + 150, b - 210], [x + 180, b - 150]], '#e2533f'); box(g, x + 120, b - 150, 60, 110, 4, '#eef2f6'); dot(g, x + 150, b - 112, 14, '#8fd0ff'); poly(g, [[x + 120, b - 70], [x + 96, b - 30], [x + 120, b - 40]], '#e2533f'); poly(g, [[x + 180, b - 70], [x + 204, b - 30], [x + 180, b - 40]], '#e2533f'); }
+  } },
+  temple: { ground: ['#b9aed6', '#8f82b5'], far(x, b, k) {      // 神々の神殿
+    g.globalAlpha = 0.9;
+    if (k === 0) { for (const p of [30, 130, 230, 330]) { box(g, x + p, b - 214, 40, 214, 3, '#e9e3f6'); box(g, x + p - 8, b - 226, 56, 14, 3, '#d8b45a'); box(g, x + p - 6, b - 14, 52, 14, 3, '#cfc5e6'); for (const q of [10, 20, 30]) line(g, [[x + p + q, b - 206], [x + p + q, b - 20]], '#c3b8de', 3); } box(g, x + 14, b - 248, 378, 22, 3, '#e9e3f6'); poly(g, [[x + 4, b - 248], [x + 203, b - 322], [x + 402, b - 248]], '#d6cdec'); dot(g, x + 203, b - 276, 18, '#d8b45a'); }
+    if (k === 1) { g.globalAlpha = 0.75; g.strokeStyle = '#e8c873'; g.lineWidth = 12; g.beginPath(); g.arc(x + 210, b - 190, 96, 0, 7); g.stroke(); g.lineWidth = 4; g.beginPath(); g.arc(x + 210, b - 190, 74, 0, 7); g.stroke(); for (let i = 0; i < 12; i++) { const t = i / 12 * 6.283; line(g, [[x + 210 + Math.cos(t) * 100, b - 190 + Math.sin(t) * 100], [x + 210 + Math.cos(t) * 122, b - 190 + Math.sin(t) * 122]], '#e8c873', 7); } g.globalAlpha = 0.9; box(g, x + 190, b - 96, 40, 96, 3, '#cfc5e6'); box(g, x + 172, b - 14, 76, 14, 3, '#e9e3f6'); }
+    if (k === 2) { for (const p of [60, 280]) { box(g, x + p, b - 80, 70, 80, 4, '#cfc5e6'); box(g, x + p - 8, b - 92, 86, 14, 3, '#e9e3f6'); poly(g, [[x + p + 14, b - 92], [x + p + 56, b - 92], [x + p + 48, b - 150], [x + p + 22, b - 150]], '#d8b45a'); poly(g, [[x + p + 20, b - 150], [x + p + 35, b - 206], [x + p + 50, b - 150]], '#ff9a3c'); poly(g, [[x + p + 27, b - 150], [x + p + 35, b - 182], [x + p + 43, b - 150]], '#ffe27a'); } }
+    g.globalAlpha = 0.8; for (const [p, q, r] of [[10, 8, 30], [58, 14, 38], [380, 8, 34], [336, 12, 26]]) dot(g, x + p, b - q, r, '#f6f2ff');
+  } },
+  snow: { ground: ['#eef6ff', '#c9dcee'], far(x, b, k, n) {       // 雪のクリスマスの夜
+    for (let i = 0; i < 14; i++) { const p = (i * 137 + n * 61) % 420, q = (i * 97 + 30) % 320; g.globalAlpha = 0.5 + (i % 3) * 0.2; dot(g, x + p, b - 30 - q, 2 + i % 3, '#fff'); }
+    g.globalAlpha = 1; g.fillStyle = '#d7e6f5'; g.beginPath(); g.ellipse(x + 210, b + 14, 260, 62, 0, 0, 7); g.fill();
+    if (k === 0) for (const [p, s] of [[90, 1], [290, 1.35]]) { box(g, x + p - 9 * s, b - 46 * s, 18 * s, 46 * s, 2, '#6b4a3a'); for (const [y, w, h] of [[36, 74, 66], [78, 58, 58], [118, 40, 52]]) { poly(g, [[x + p - w * s, b - y * s], [x + p, b - (y + h) * s], [x + p + w * s, b - y * s]], '#2c6a4e'); poly(g, [[x + p - w * 0.45 * s, b - (y + h * 0.55) * s], [x + p, b - (y + h) * s], [x + p + w * 0.45 * s, b - (y + h * 0.55) * s], [x + p, b - (y + h * 0.42) * s]], '#f7fbff'); } for (const [q, y, c] of [[-40, 48, '#ffd84d'], [26, 54, '#ff6a5a'], [-10, 72, '#7fd0ff'], [-24, 98, '#ff6a5a'], [20, 104, '#ffd84d'], [2, 134, '#7fd0ff']]) dot(g, x + p + q * s, b - y * s, 5 * s, c); drawEvo(g, [x + p, b - 176 * s, 'star']); }
+    if (k === 1) { box(g, x + 110, b - 140, 190, 140, 3, '#7a4438'); poly(g, [[x + 84, b - 134], [x + 205, b - 236], [x + 326, b - 134]], '#f7fbff'); poly(g, [[x + 112, b - 134], [x + 205, b - 212], [x + 298, b - 134]], '#5c2f2a'); box(g, x + 252, b - 232, 30, 58, 2, '#8c5a48'); box(g, x + 246, b - 240, 42, 14, 5, '#f7fbff'); for (const p of [132, 234]) { box(g, x + p, b - 104, 44, 44, 3, '#ffdf8a'); line(g, [[x + p + 22, b - 104], [x + p + 22, b - 60]], '#7a4438', 4); line(g, [[x + p, b - 82], [x + p + 44, b - 82]], '#7a4438', 4); } box(g, x + 188, b - 72, 34, 72, 3, '#a8323a'); dot(g, x + 205, b - 50, 9, '#2f9d62'); }
+    if (k === 2) { dot(g, x + 206, b - 42, 48, '#fbfdff'); dot(g, x + 206, b - 112, 34, '#fbfdff'); box(g, x + 178, b - 152, 56, 10, 3, '#2c2a3a'); box(g, x + 188, b - 186, 36, 36, 3, '#2c2a3a'); box(g, x + 188, b - 162, 36, 8, 0, '#d8263a'); for (const p of [-10, 10]) dot(g, x + 206 + p, b - 118, 4, INK); poly(g, [[x + 206, b - 110], [x + 206, b - 102], [x + 180, b - 104]], '#f08a24'); line(g, [[x + 180, b - 82], [x + 232, b - 82]], '#d8263a', 11); line(g, [[x + 160, b - 60], [x + 124, b - 92]], '#7a5232', 6); line(g, [[x + 252, b - 60], [x + 290, b - 88]], '#7a5232', 6); }
   } },
   past: { ground: ['#c3985a', '#a47c42'], far(x, b, k) {
     if (k === 0) { poly(g, [[x, b], [x + 150, b - 210], [x + 220, b - 210], [x + 370, b]], '#8a5a44'); poly(g, [[x + 150, b - 210], [x + 220, b - 210], [x + 236, b - 160], [x + 208, b - 178], [x + 190, b - 130], [x + 168, b - 176], [x + 140, b - 166]], '#f0693c'); g.globalAlpha = 0.5; for (const [p, q, r] of [[185, 236, 24], [205, 270, 32], [180, 310, 40]]) dot(g, x + p, b - q, r, '#e8dccb'); g.globalAlpha = 1; }
@@ -1121,7 +1216,8 @@ function drawEffects(dt) {
     } else if (e.kind === 'bolt') {                     // 破壊の神の手から、敵へ落ちるいなずま
       const dx = e.x - e.from, dy = e.y - e.top, far = Math.hypot(dx, dy) || 1, n = Math.max(4, Math.round(far / 62)), pts = [];
       for (let i = 0; i <= n; i++) { const q = i / n, j = i && i < n ? (i % 2 ? 1 : -1) * (13 + Math.abs(Math.sin(i * 12.9 + e.x)) * 15) : 0; pts.push([e.from + dx * q - dy / far * j, e.top + dy * q + dx / far * j]); }
-      line(g, pts, '#8a4bff', 16 * (1 - p)); line(g, pts, '#ffe14a', 9 * (1 - p)); line(g, pts, '#fff', 3.5 * (1 - p));
+      const [c1, c2] = e.hue || ['#8a4bff', '#ffe14a'];
+      line(g, pts, c1, (e.hue ? 22 : 16) * (1 - p)); line(g, pts, c2, (e.hue ? 12 : 9) * (1 - p)); line(g, pts, '#fff', 3.5 * (1 - p));
     } else if (e.kind === 'shot') {
       g.globalAlpha = 1; g.strokeStyle = e.side === 1 ? '#e8edf1' : '#ffb09c'; g.lineWidth = 5;
       g.strokeRect(e.from + (e.x - e.from) * p - 8, e.y - 6, 16, 10);
@@ -1157,7 +1253,7 @@ function drawMiniMap(bottom) {
 }
 
 function draw(dt) {
-  const d = view.width / (view.getBoundingClientRect().width || 1), theme = duel ? battle.theme : eventNow ? eventNow.ev.theme : playing === 'story' ? 'class' : playing === 'super' ? battle.stage.theme : CHAPTERS[Math.floor(stageNo / 5)].theme;
+  const d = view.width / (view.getBoundingClientRect().width || 1), theme = duel ? battle.theme : eventNow ? eventNow.ev.theme : playing === 'story' ? 'class' : battle.stage.theme || CHAPTERS[Math.floor(stageNo / 5)].theme;
   let sx = 0, sy = 0;
   if (shake > 0) { shake = Math.max(0, shake - dt * 30); sx = Math.sin(battle.time * 90) * shake; sy = Math.cos(battle.time * 70) * shake * 0.6; }
   const look = cam => g.setTransform(d * scale, 0, 0, d * scale, d * scale * (sx - cam), d * (offY + sy * scale));
@@ -1234,11 +1330,12 @@ function handleEvents() {
       Sound.play('defeat');
       if (e.boss && bossOn && !b.fighters.some(f => f.def.boss)) { bossOn = false; shake = 14; Sound.playSong('battle'); }
     } else if (e.type === 'god') {
-      const box = view.getBoundingClientRect(), p = $('godPic').getBoundingClientRect(), from = camX + (p.left + p.width * 0.85 - box.left) / scale, top = (p.top + p.height * 0.4 - box.top - offY) / scale;
+      const G = godNow(), box = view.getBoundingClientRect(), p = $('godPic').getBoundingClientRect(), from = camX + (p.left + p.width * 0.85 - box.left) / scale, top = (p.top + p.height * 0.4 - box.top - offY) / scale;
       if (!calm.matches) effects.push({ kind: 'flash', t: 0, life: 0.45 });
       const spots = []; for (const x of e.xs) if (!spots.some(s => Math.abs(s - x) < 34)) spots.push(x);   // 重なっている敵には、いなずまを1本だけ
-      for (const x of spots.slice(0, 24)) effects.push({ kind: 'bolt', from, top, x, y: GROUND - 30, t: 0, life: 0.55 }, { kind: 'spark', x, y: GROUND - 45, r: 80, color: '#ffe14a', t: 0, life: 0.5 }, { kind: 'wave', x, r: 110, color: '#b48bff', t: 0, life: 0.6 });
-      effects.push({ kind: 'text', fixed: true, text: `粉砕！ ${e.xs.length > 1 ? `敵${e.xs.length}体に ` : ''}${bigNum(GOD.damage)}ダメージ！`, color: '#ffe14a', y: Math.max(200, ($('god').getBoundingClientRect().bottom - box.top - offY) / scale + 48), size: Math.min(46, (viewW - 210) / 15), t: 0, life: 1.5 });
+      for (const x of spots.slice(0, 24)) effects.push({ kind: 'bolt', hue: G.rebel ? ['#b3081a', '#ff8a2e'] : null, from, top, x, y: GROUND - 30, t: 0, life: 0.55 }, { kind: 'spark', x, y: GROUND - 45, r: G.rebel ? 120 : 80, color: G.rebel ? '#ff7a2e' : '#ffe14a', t: 0, life: 0.5 }, { kind: 'wave', x, r: G.rebel ? 170 : 110, color: G.rebel ? '#ff3a2a' : '#b48bff', t: 0, life: 0.6 });
+      if (save.godSkin) effects.push({ kind: 'snow', x: camX + viewW / 2, t: 0, life: 1.6 });
+      effects.push({ kind: 'text', fixed: true, text: `${G.rebel ? '反逆の雷！' : '粉砕！'} ${e.xs.length > 1 ? `敵${e.xs.length}体に ` : ''}${bigNum(e.damage)}ダメージ！`, color: G.rebel ? '#ffb35c' : '#ffe14a', y: Math.max(200, ($('god').getBoundingClientRect().bottom - box.top - offY) / scale + 48), size: Math.min(46, (viewW - 210) / (G.rebel ? 18.5 : 15)), t: 0, life: 1.5 });
       $('god').classList.remove('cast'); void $('god').offsetWidth; $('god').classList.add('cast');
       shake = 16; Sound.play('boom'); Sound.play('crit');
     } else if (e.type === 'snipe') {

@@ -324,6 +324,17 @@ const ENEMIES = {
              rage: { at: 0.5, power: 1.3, haste: 1.25, call: ['nemuke', 'batsu', 'batsu'] }, note: '帰りの会のボス。わすれられた宿題が、つもってできた。ほんとうは、はなまるがほしい。' },
   mazekoze:{ id: 'mazekoze', name: 'よごれ魔神マゼコゼ', type: ['wet', 'hard'], hp: 15000, atk: 240, range: 260, speed: 18, interval: 2.4, windup: 0.6, kb: 2, reward: 3000, area: true, push: 0.5, slow: 1.5, boss: true,
              rage: { at: 0.5, power: 1.3, haste: 1.3, call: ['ember', 'slime', 'bone'] }, note: '超スーパー激ムズコースの主。インクも、ほこりも、こげも、ぜんぶまざって生まれた魔神。' },
+  feather: { id: 'feather', name: 'てんしぼこり',   type: ['dust', 'fluff'], hp: 300, atk: 42, range: 50,  speed: 84,  interval: 1.1, windup: 0.22, kb: 3, reward: 85,  note: '神への反逆編。神々のつかい。羽ばたいて、すばやく近づいてくる。' },
+  judgepin:{ id: 'judgepin', name: 'さばきの画びょう', type: ['hard'], hp: 430,  atk: 92,  range: 250, speed: 34,  interval: 2.8, windup: 0.5,  kb: 2, reward: 150, note: '神への反逆編。てんびんを持った画びょう。遠くから、ちくりとさばく。' },
+  raijin:  { id: 'raijin',  name: 'もくもく雷神', type: ['wet', 'fluff'], hp: 9600, atk: 180, range: 215, speed: 22, interval: 2.5, windup: 0.6, kb: 3, reward: 1900, area: true, stop: 0.8, boss: true, note: '神への反逆編・第一幕のボス。えんぴつのばちで、雷のたいこを打ち鳴らす。' },
+  clockgod:{ id: 'clockgod', name: 'サビ時計の神', type: ['hard'], hp: 11500, atk: 210, range: 175, speed: 18, interval: 2.8, windup: 0.7, kb: 1, reward: 2100, area: true, slow: 3, boss: true, note: '神への反逆編・第二幕のボス。古いものの時間を、止めようとする神。' },
+  kamisabaki: { id: 'kamisabaki', name: 'さばきの紙神', type: ['paper'], hp: 11000, atk: 220, range: 230, speed: 21, interval: 2.6, windup: 0.6, kb: 3, reward: 2300, area: true, push: 0.5, boss: true,
+             rage: { at: 0.5, power: 1.25, haste: 1.2, call: ['judgepin', 'batsu', 'batsu'] }, note: '神への反逆編・第三幕のボス。なんでもハンコひとつで決めてしまう。' },
+  kamisama:{ id: 'kamisama', name: 'よごれ大神', type: ['dust', 'wet'], hp: 14500, atk: 235, range: 245, speed: 18, interval: 2.4, windup: 0.6, kb: 2, reward: 3000, area: true, push: 0.4, slow: 1.5, boss: true,
+             rage: { at: 0.5, power: 1.3, haste: 1.25, call: ['feather', 'feather', 'judgepin'] }, note: '神への反逆編・最後のボス。「いらない」と言われたものの悲しみを、ひとりですいこんだ神。' },
+  yukidama:{ id: 'yukidama', name: 'ころがる雪玉',  type: ['wet', 'fluff'], hp: 230, atk: 28, range: 45, speed: 78, interval: 1.2, windup: 0.22, kb: 3, reward: 65, slow: 0.6, note: 'クリスマス。ころがるほど大きくなり、当たると足がこごえる。' },
+  kurosanta: { id: 'kurosanta', name: 'くろサンタ袋大王', type: ['rubber', 'fluff'], hp: 7600, atk: 165, range: 180, speed: 24, interval: 2.4, windup: 0.6, kb: 3, reward: 1600, area: true, slow: 1.5, push: 0.3, boss: true,
+             rage: { at: 0.4, power: 1.25, haste: 1.25, call: ['yukidama', 'yukidama', 'yukidama'] }, note: 'クリスマスのボス。プレゼントをぜんぶ吸いこんだ、まっ黒なゴミ袋。' },
   ring:    { id: 'ring',    name: 'コーヒーわ大将', type: ['wet'],   hp: 2600, atk: 110, range: 110, speed: 24,  interval: 2.6, windup: 0.6,  kb: 3, reward: 400, area: true, boss: true, note: '第1章のボス。カップの跡から生まれた。' },
   dustking:{ id: 'dustking',name: 'わたぼこり大王', type: ['dust','fluff'],  hp: 4200, atk: 120, range: 140, speed: 20,  interval: 2.8, windup: 0.6,  kb: 3, reward: 600, area: true, push: 0.5, boss: true, note: '第2章のボス。味方をまとめて吹き飛ばす。' },
   inkdako: { id: 'inkdako', name: 'すみつぼの主',   type: ['wet'],   hp: 5200, atk: 140, range: 200, speed: 18,  interval: 3.0, windup: 0.7,  kb: 4, reward: 900, area: true, slow: 1.5, boss: true, note: '第3章のボス。長い墨の腕でなぎはらう。' },
@@ -334,7 +345,10 @@ const ENEMIES = {
 /* 章。theme は背景の種類（sprites ではなく main.js が描く） */
 /* 限定キャラ「破壊の神」。編成には入らず、戦闘中の空にいる。ガチャには出ない。
    stage: このステージをクリアすると仲間になる / cost: 1回に払うシール / damage: 画面の中の敵に入るダメージ / cd: 次に押せるまでの秒数 */
-const GOD = { id: 'hakaishin', name: '破壊の神', stage: 10, cost: 50, damage: 200000, cd: 1.5, key: 'H', note: '要らない紙も、よごれも、すべて粉みじんにするシュレッダーの神さま。雲に乗って、空から戦いを見ている。' };
+const GOD = { id: 'hakaishin', name: '破壊の神', stage: 10, cost: 50, damage: 200000, cd: 1.5, key: 'H', note: '要らない紙も、よごれも、すべて粉みじんにするシュレッダーの神さま。雲に乗って、空から戦いを見ている。',
+  /* 「神への反逆編」をすべてクリアすると進化できる姿（rebel.js） */
+  rebel: { id: 'hanran', name: '反乱した破壊神', damage: 10000000, note: '文房具を守るために、神々にそむいた破壊の神。背中の黒い翼は、やぶり捨てられた神々の決まりでできている。' },
+  skin: 'クリスマスの衣装' };
 
 const CHAPTERS = [
   { name: '第1章　机の上',     theme: 'desk',  color: '#1f6b5a' },

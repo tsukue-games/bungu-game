@@ -37,8 +37,8 @@ async function readNews() {
     d = await r.json();
   } catch (e) { return; }                                        // つながらないときは、次の回にまた聞く
   if (player.id !== id || player.token !== token) return;
-  const mailBefore = player.mail;
-  player.no = d.no; player.boss = !!d.boss; player.mail = player.boss && Number(d.mail) || 0;
+  const mailBefore = player.mail, replyBefore = player.reply;
+  player.no = d.no; player.boss = !!d.boss; player.mail = player.boss && Number(d.mail) || 0; player.reply = Number(d.reply) || 0;
   const reset = !player.boss && dropAdmin();                    // 管理者モードは、運営だけのもの
   if (reset) store();
   const gifts = d.gifts.filter(g => g.id > save.giftNo), sum = gifts.reduce((a, g) => a + g.n, 0);
@@ -56,7 +56,11 @@ async function readNews() {
   showBoss();
   if (player.mail > mailBefore) {                                // 新しいフィードバックが届いた
     Sound.play('note'); notice(`フィードバックが${player.mail}通とどいています！`);
-    if ($('boss').open) readFeedback();
+    if ($('boss').open && !writing()) readFeedback();     // 返信を書いている途中なら、書いた文が消えないように待つ
+  }
+  if (player.reply > replyBefore) {                              // 自分のフィードバックに、運営から返信が来た
+    Sound.play('note'); notice('フィードバックに、運営から返信がとどきました！');
+    if ($('feedback').open) readReplies();
   }
   if ((changed || gifts.length || opened || reset) && !$('prep').hidden && !pulling && tab !== 'duel') renderPrep();
 }
@@ -72,6 +76,7 @@ function openWaiting() {
 function showBoss() {
   $('btnBoss').hidden = !player.boss; $('btnBoss').textContent = player.mail ? `運営（${player.mail}）` : '運営'; $('btnBoss').classList.toggle('todo', player.mail > 0);
   document.querySelectorAll('.mailBtn').forEach(b => { b.hidden = !player.mail; b.textContent = `フィードバックが${player.mail}通とどいています（読む）`; });
+  document.querySelectorAll('.replyBtn').forEach(b => { b.hidden = !player.reply; b.textContent = '運営から返信がとどいています（読む）'; });
   document.querySelectorAll('.adminBtn').forEach(b => { b.hidden = !player.boss; });
   if (!player.boss && $('admin').open) $('admin').close();
   $('myNo').textContent = player.id && player.no ? `あなたの番号：No.${player.no}` : '';
@@ -101,7 +106,7 @@ async function askBoss(name, body) {
   try {
     const r = await tell(player.mode, name, { token: player.token, ...body }), d = await r.json();
     if (r.ok) return d;
-    sayB(d.error === 'pass' ? 'そのパスワードの人は見つかりません。シールは送っていません。' : d.error === 'wait' ? `間違いが続いたので、あと${d.wait}秒待ってください。` : r.status === 403 ? 'このアカウントでは使えません。' : r.status === 401 ? 'いったん終わりました。もう一度入ってください。' : 'うまくいきませんでした。数や選び方を確かめてください。');
+    sayB(d.error === 'pass' ? 'そのパスワードの人は見つかりません。シールは送っていません。' : d.error === 'wait' ? `間違いが続いたので、あと${d.wait}秒待ってください。` : d.error === 'gone' ? 'そのフィードバックは、もう消されています。' : r.status === 403 ? 'このアカウントでは使えません。' : r.status === 401 ? 'いったん終わりました。もう一度入ってください。' : 'うまくいきませんでした。数や選び方を確かめてください。');
   } catch (e) { sayB('つながりませんでした。少し待って、もう一度試してください。'); }
   return null;
 }

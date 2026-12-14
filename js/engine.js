@@ -121,14 +121,14 @@ class Battle {
   }
   /* 破壊の神：left〜right（画面に見えている範囲）にいる敵全員に、決まったダメージを与える。
      砦には当たらない。当たった数を返す（0 なら何も起きていない） */
-  godStrike(left, right) {
+  godStrike(left, right, damage = GOD.damage) {
     if (this.result || this.looking() || this.godCd > 0) return 0;
     const foes = this.fighters.filter(f => f.side === -1 && f.hp > 0 && f.x >= left && f.x <= right);
     if (!foes.length) return 0;
     const xs = foes.map(f => f.x);
-    for (const f of foes) this.damage(f, GOD.damage);
+    for (const f of foes) this.damage(f, damage);
     this.godCd = GOD.cd;
-    this.events.push({ type: 'god', xs });
+    this.events.push({ type: 'god', xs, damage });
     return foes.length;
   }
   heal(f, rate) {
@@ -222,6 +222,18 @@ class Battle {
     if (n) this.events.push({ type: 'called', boss: def.boss, name: def.name });
     return n;
   }
+
+  /* 管理者モード：left〜right（画面の中）の敵を全員倒す。砦には当たらない。倒した数を返す */
+  clearFoes(left, right) {
+    if (this.result) return 0;
+    const foes = this.fighters.filter(f => f.side === -1 && f.hp > 0 && f.x >= left && f.x <= right);
+    for (const f of foes) f.hp = 0;
+    return foes.length;
+  }
+  /* 管理者モード：ひらめき（お金）を、いまの上限まで増やす */
+  fillIdea() { if (!this.result) this.idea = this.ideaMax(); }
+  /* 管理者モード：ノートを最大Lvにする */
+  fullNote() { if (!this.result) this.noteLv = RULES.noteCost.length; }
 
   /* evo：姿の番号。0=はじめの姿 1=第二形態 2=第三形態 … */
   addFighter(def, side, x, mag, evo) {

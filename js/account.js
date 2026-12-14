@@ -14,7 +14,7 @@ const CLOUD = 'https://bungu-save.tsukue-games.workers.dev';                    
 const onWeb = location.protocol === 'https:', useCloud = onWeb && !!CLOUD;
 const PLAYERS_KEY = 'bungu-sensen-players', NOW_KEY = 'bungu-sensen-now', CLAIM_KEY = 'bungu-sensen-v2-owner';
 const PASS_MIN = 4, PASS_MAX = 20;
-const player = { id: null, token: '', no: 0, boss: false, mail: 0, mode: 'local', rev: 0, dirty: false, busy: false, again: false, kicked: '' };
+const player = { id: null, token: '', no: 0, boss: false, mail: 0, reply: 0, mode: 'local', rev: 0, dirty: false, busy: false, again: false, kicked: '' };
 const playerKey = id => 'bungu-sensen-p-' + id;
 const drop = key => { try { localStorage.removeItem(key); } catch (e) { /* 使えない環境 */ } };
 const tidyPass = text => text.normalize('NFKC').trim();
@@ -82,7 +82,7 @@ function enterAs(a) {
   store(); labelStart(); readNews();
 }
 function forget() {
-  Object.assign(player, { id: null, token: '', no: 0, boss: false, mail: 0, rev: 0, dirty: false, again: false, kicked: '' });
+  Object.assign(player, { id: null, token: '', no: 0, boss: false, mail: 0, reply: 0, rev: 0, dirty: false, again: false, kicked: '' });
   try { sessionStorage.removeItem(NOW_KEY); } catch (e) { /* なくてもよい */ }
   save = newSave(); tidySave();
   isAdmin = false; pickedEvent = null; gachaNo = 0; lobby.picks = [null, null];

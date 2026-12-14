@@ -107,7 +107,7 @@ const STORY_END = [
 ];
 
 /* ---------- お話の画面 ---------- */
-const speakerName = id => id === 'teacher' ? '先生' : (UNITS.find(u => u.id === id) || ENEMIES[id]).name;
+const speakerName = id => id === 'teacher' ? '先生' : id === GOD.rebel.id ? GOD.rebel.name : id.startsWith('hakai') ? GOD.name : (UNITS.find(u => u.id === id) || ENEMIES[id]).name;
 /* lines を1つずつ見せて、終わったら done を呼ぶ */
 function openTalk(lines, done) {
   let n = 0;

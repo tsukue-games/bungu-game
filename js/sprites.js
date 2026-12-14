@@ -40,6 +40,50 @@ function face(g, x, y, gap, mood, dir) {
   }
 }
 
+/* ---------- 破壊の神の絵 ----------
+   look：'god' ふつう / 'rebel' 反乱した破壊神。xmas を付けると、クリスマスの衣装になる */
+const GOD_LOOK = {
+  god: { halo: ['#f4c542', '#fff3c4'], cloud: ['#4a4468', '#6a6390'], body: ['#2a2140', '#4b3a78', '#6a55a3'], trim: '#f4c542', eye: '#ff4a3a', bolt: '#ffe14a', beard: ['#fffdf6', '#ffd9d2', '#d6ecff', '#fff1a8', '#d8f3df'] },
+  rebel: { halo: ['#ff4a2a', '#2a0610'], cloud: ['#2a0c18', '#5c1526'], body: ['#14060e', '#3a0d1c', '#7a1a30'], trim: '#ff7a2e', eye: '#ffe14a', bolt: '#ff3a2a', beard: ['#fff4e0', '#ffb08a', '#ff7a5a', '#ffe0a0', '#e8d6ff'] },
+  godX: { halo: ['#ffd84d', '#fffbe0'], cloud: ['#a9c6e4', '#f4faff'], body: ['#7d1420', '#c9303c', '#ea6670'], trim: '#fffdf6', eye: '#ffe14a', bolt: '#ffe14a', beard: ['#ffffff', '#f2f7ff', '#e3eefb', '#ffffff', '#f2f7ff'] },
+  rebelX: { halo: ['#39c27a', '#0c2a1c'], cloud: ['#7c9cc4', '#dcebfb'], body: ['#22060c', '#7a1222', '#b3263a'], trim: '#fffdf6', eye: '#ffe14a', bolt: '#7dffb0', beard: ['#ffffff', '#ffe3dc', '#e3f7ea', '#ffffff', '#fff1c4'] }
+};
+function drawGod(g, f, look, xmas) {
+  const a = f ? 3 : -3, L = GOD_LOOK[look + (xmas ? 'X' : '')], rebel = look === 'rebel'; g.save(); g.translate(0, -21); g.scale(0.87, 0.87);
+  if (rebel) for (const d of [-1, 1]) {                // 破りすてた決まりの紙でできた、黒い翼
+    [[118, -176, 92, -112], [124, -138, 90, -84], [120, -98, 82, -60]].forEach(([x, y, x2, y2], i) => { poly(g, [[d * 34, -116 + i * 14], [d * 62, y + 18], [d * x, y - a * d], [d * (x2 + 10), y + 26], [d * x2, y2], [d * 40, -82 + i * 10]], xmas ? ['#0f3d26', '#17603b', '#0f3d26'][i] : ['#1a0a14', '#42101f', '#1a0a14'][i]); line(g, [[d * 44, -104 + i * 12], [d * (x - 8), y + 6 - a * d]], xmas ? '#39c27a' : '#ff4a2a', 2.5); });
+    if (xmas) for (const [x, y, c] of [[70, -150, '#ffe14a'], [96, -150, '#ff6a5a'], [104, -112, '#7fd0ff'], [84, -116, '#ffe14a']]) dot(g, d * x, y, 5, c);
+  }
+  if (rebel) {                                         // 割れた後光
+    for (let i = 0; i < 16; i++) { if (i === 10 || i === 13) continue; const t = i / 16 * 6.283 + 0.06, r = i % 2 ? 54 : 68; poly(g, [[Math.cos(t - 0.13) * 42, -122 + Math.sin(t - 0.13) * 42], [Math.cos(t) * r, -122 + Math.sin(t) * r], [Math.cos(t + 0.13) * 42, -122 + Math.sin(t + 0.13) * 42]], L.halo[0]); }
+    dot(g, 0, -122, 45, L.halo[0]); dot(g, 0, -122, 38, L.halo[1]);
+  } else {
+    for (let i = 0; i < 16; i++) { const t = i / 16 * 6.283, r = i % 2 ? 50 : 62; poly(g, [[Math.cos(t - 0.16) * 40, -122 + Math.sin(t - 0.16) * 40], [Math.cos(t) * r, -122 + Math.sin(t) * r], [Math.cos(t + 0.16) * 40, -122 + Math.sin(t + 0.16) * 40]], L.halo[0]); }   // 後光
+    dot(g, 0, -122, 44, L.halo[0]); dot(g, 0, -122, 37, L.halo[1]);
+  }
+  if (rebel && !xmas) for (const [x, h] of [[-78, 40], [-54, 56], [-26, 46], [28, 46], [54, 58], [80, 40]]) { poly(g, [[x - 15, -18], [x + a * 1.5, -18 - h], [x + 15, -18]], '#ff5a1f'); poly(g, [[x - 8, -18], [x + a, -18 - h * 0.6], [x + 8, -18]], '#ffc93d'); }   // 足もとの炎
+  for (const [x, y, r, c] of [[-62, -30, 24, 0], [60, -30, 24, 0], [-34, -20, 26, 0], [34, -20, 26, 0], [0, -16, 26, 0], [-66, -38, 18, 1], [64, -38, 18, 1], [-36, -30, 20, 1], [34, -30, 20, 1]]) dot(g, x, y, r, L.cloud[c]);   // 雷雲（クリスマスは雪の雲）
+  for (const [x, y] of [[-46, -8], [40, -10]]) poly(g, [[x, y], [x + 10, y], [x + 4, y + 12], [x + 12, y + 12], [x - 4, y + 32], [x + 1, y + 17], [x - 7, y + 17]], L.bolt);
+  if (!xmas) { poly(g, [[-26, -126], [-20, -170 + a], [22, -174 + a], [26, -126]], '#fffdf6'); line(g, [[-12, -158 + a], [14, -160 + a]], '#b9c3d6', 3); line(g, [[-14, -146 + a], [16, -148 + a]], '#b9c3d6', 3); if (rebel) { line(g, [[-14, -166 + a], [16, -138 + a]], '#d8263a', 5); line(g, [[15, -168 + a], [-15, -138 + a]], '#d8263a', 5); } else poly(g, [[-8, -140 + a], [0, -134 + a], [12, -144 + a]], '#e2533f'); }   // 投入口に入っていく紙
+  box(g, -52, -128, 104, 82, 14, L.body[0]); box(g, -52, -128, 104, 74, 14, L.body[1]); box(g, -52, -128, 18, 74, 12, L.body[2]); box(g, -58, -134, 116, 18, 8, L.body[0]); box(g, -58, -136, 116, 16, 8, L.trim); box(g, -32, -131, 64, 6, 3, INK);   // 本体と投入口
+  for (const d of [-1, 1]) {                           // つのと、つり上がった光る目
+    if (rebel) poly(g, [[d * 40, -134], [d * 58, -134], [d * 90, -158], [d * 88, -186], [d * 74, -150], [d * 60, -122]], xmas ? '#ffd84d' : L.trim); else poly(g, [[d * 40, -134], [d * 56, -134], [d * 72, -166], [d * 66, -138], [d * 58, -122]], '#f4c542');
+    poly(g, [[d * 8, -94], [d * 36, -108], [d * 34, -92], [d * 14, -86]], L.eye); dot(g, d * 22, -95, 4, rebel ? '#b3261e' : '#fff6c9'); line(g, [[d * 6, -100], [d * 38, -114]], INK, 5);
+  }
+  if (rebel) { poly(g, [[0, -118], [7, -108], [0, -97], [-7, -108]], '#ff5a3a'); dot(g, 0, -108, 3, '#fff6c9'); line(g, [[40, -84], [47, -70], [42, -60]], L.trim, 3); line(g, [[-46, -112], [-40, -100], [-45, -90]], L.trim, 3); }   // ひたいの第三の目と、体のひび
+  box(g, -38, -80, 76, 20, 6, '#14101f'); for (let x = -34; x < 34; x += 12) { poly(g, [[x, -80], [x + 10, -80], [x + 5, -71]], '#e8edf6'); poly(g, [[x + 2, -60], [x + 12, -60], [x + 7, -68]], '#aeb8cc'); }   // 刃の口
+  [0, 1, 0, 2, 0, 3, 0, 4, 0].forEach((c, i) => { const x = -34 + i * 8.4, h = 26 + (4 - Math.abs(i - 4)) * 7, w = i % 2 ? a : -a; poly(g, [[x, -64], [x + 6, -64], [x + 6 + w, -64 + h * 0.55], [x + 5 - w, -64 + h], [x - 1 - w, -64 + h], [x + w, -64 + h * 0.55]], L.beard[c]); });   // 紙くずのひげ
+  for (const d of [-1, 1]) { line(g, [[d * 50, -84], [d * 74, -78], [d * 84, -98 + a * d]], L.body[0], 13); line(g, [[d * 50, -84], [d * 74, -78], [d * 84, -98 + a * d]], L.body[2], 8); if (xmas) line(g, [[d * 78, -90 + a * d], [d * 88, -88 + a * d]], '#fffdf6', 8); dot(g, d * 84, -100 + a * d, 10, xmas ? '#2f9d62' : L.trim); if (rebel) { g.strokeStyle = '#aeb8cc'; g.lineWidth = 3; for (const k of [0, 1]) { g.beginPath(); g.ellipse(d * (80 + k * 4), -80 + k * 9 + a * d, 4, 6, 0, 0, 7); g.stroke(); } } }
+  const bolt = (x, y) => poly(g, [[x - 7, y - 50], [x + 9, y - 50], [x, y - 26], [x + 12, y - 26], [x - 13, y + 16], [x - 6, y - 14], [x - 18, y - 14]], L.bolt);
+  bolt(91, -100 - a); if (rebel) bolt(-84, -100 + a);   // 手に持ついなずま
+  if (xmas) {                                          // サンタ帽と、つえのあめ
+    g.fillStyle = L.body[1]; g.beginPath(); g.moveTo(-42, -136); g.quadraticCurveTo(-30, -186, 18, -190); g.quadraticCurveTo(52, -186, 64, -156 + a); g.quadraticCurveTo(46, -168, 36, -160); g.lineTo(42, -136); g.closePath(); g.fill(); line(g, [[-26, -150], [-12, -174]], L.body[2], 6); box(g, -50, -146, 100, 17, 8, '#fffdf6'); dot(g, 66, -150 + a, 11, '#fffdf6');
+    if (!rebel) { const cane = (c, w) => { g.strokeStyle = c; g.lineWidth = w; g.lineCap = 'round'; g.beginPath(); g.moveTo(-84, -74 - a); g.lineTo(-84, -132 - a); g.arc(-94, -132 - a, 10, 0, Math.PI, true); g.stroke(); }; cane('#fffdf6', 9); g.setLineDash([7, 10]); cane('#d8263a', 8); g.setLineDash([]); }
+    for (const [x, y] of [[-104, -60], [104, -66], [-70, -150], [98, -36]]) { for (let k = 0; k < 3; k++) { const t = k * 1.047; line(g, [[x - Math.cos(t) * 6, y - Math.sin(t) * 6 + a], [x + Math.cos(t) * 6, y + Math.sin(t) * 6 + a]], '#eaf6ff', 2.5); } }
+  } else for (const [x, y, t] of [[-94, -134, 0.4], [-80, -156, -0.5], [-100, -62, 0.9], [100, -60, -0.3]]) { if (rebel && y < -100) continue; g.save(); g.translate(x, y + a); g.rotate(t); box(g, -7, -4, 14, 8, 1, x === -80 ? '#ffd27a' : x === 100 ? '#9fd0ff' : '#ffb3a8'); g.restore(); }
+  g.restore();
+}
+
 const DRAW = {
   /* ---------- 味方 ---------- */
   pencil(g, f) {
@@ -518,25 +562,10 @@ const DRAW = {
     poly(g, [[-10, -92], [10, -92], [5, -134], [-5, -122]], '#dff6ff'); line(g, [[-10, -92], [-5, -122], [5, -134]], '#4aa3e0', 3); for (const y of [-102, -112]) line(g, [[-7, y + 3], [7, y - 3]], '#7fb6d9', 2);
   },
 
-  hakaishin(g, f) {                                    // 破壊の神。雷雲に乗ったシュレッダー。口から紙くずのひげが出ている
-    const a = f ? 3 : -3; g.save(); g.translate(0, -21); g.scale(0.87, 0.87);
-    for (let i = 0; i < 16; i++) { const t = i / 16 * 6.283, r = i % 2 ? 50 : 62; poly(g, [[Math.cos(t - 0.16) * 40, -122 + Math.sin(t - 0.16) * 40], [Math.cos(t) * r, -122 + Math.sin(t) * r], [Math.cos(t + 0.16) * 40, -122 + Math.sin(t + 0.16) * 40]], '#f4c542'); }   // 後光
-    dot(g, 0, -122, 44, '#f4c542'); dot(g, 0, -122, 37, '#fff3c4');
-    for (const [x, y, r, c] of [[-62, -30, 24, '#4a4468'], [60, -30, 24, '#4a4468'], [-34, -20, 26, '#4a4468'], [34, -20, 26, '#4a4468'], [0, -16, 26, '#4a4468'], [-66, -38, 18, '#6a6390'], [64, -38, 18, '#6a6390'], [-36, -30, 20, '#6a6390'], [34, -30, 20, '#6a6390']]) dot(g, x, y, r, c);   // 雷雲
-    for (const [x, y] of [[-46, -8], [40, -10]]) poly(g, [[x, y], [x + 10, y], [x + 4, y + 12], [x + 12, y + 12], [x - 4, y + 32], [x + 1, y + 17], [x - 7, y + 17]], '#ffe14a');
-    poly(g, [[-26, -126], [-20, -170 + a], [22, -174 + a], [26, -126]], '#fffdf6'); line(g, [[-12, -158 + a], [14, -160 + a]], '#b9c3d6', 3); line(g, [[-14, -146 + a], [16, -148 + a]], '#b9c3d6', 3); poly(g, [[-8, -140 + a], [0, -134 + a], [12, -144 + a]], '#e2533f');   // 投入口に入っていく紙
-    box(g, -52, -128, 104, 82, 14, '#2a2140'); box(g, -52, -128, 104, 74, 14, '#4b3a78'); box(g, -52, -128, 18, 74, 12, '#6a55a3'); box(g, -58, -134, 116, 18, 8, '#2a2140'); box(g, -58, -136, 116, 16, 8, '#f4c542'); box(g, -32, -131, 64, 6, 3, INK);   // 本体と投入口
-    for (const d of [-1, 1]) {                         // つのと、つり上がった光る目
-      poly(g, [[d * 40, -134], [d * 56, -134], [d * 72, -166], [d * 66, -138], [d * 58, -122]], '#f4c542');
-      poly(g, [[d * 8, -94], [d * 36, -108], [d * 34, -92], [d * 14, -86]], '#ff4a3a'); dot(g, d * 22, -95, 4, '#fff6c9'); line(g, [[d * 6, -100], [d * 38, -114]], INK, 5);
-    }
-    box(g, -38, -80, 76, 20, 6, '#14101f'); for (let x = -34; x < 34; x += 12) { poly(g, [[x, -80], [x + 10, -80], [x + 5, -71]], '#e8edf6'); poly(g, [[x + 2, -60], [x + 12, -60], [x + 7, -68]], '#aeb8cc'); }   // 刃の口
-    ['#fffdf6', '#ffd9d2', '#fffdf6', '#d6ecff', '#fffdf6', '#fff1a8', '#fffdf6', '#d8f3df', '#fffdf6'].forEach((c, i) => { const x = -34 + i * 8.4, h = 26 + (4 - Math.abs(i - 4)) * 7, w = i % 2 ? a : -a; poly(g, [[x, -64], [x + 6, -64], [x + 6 + w, -64 + h * 0.55], [x + 5 - w, -64 + h], [x - 1 - w, -64 + h], [x + w, -64 + h * 0.55]], c); });   // 紙くずのひげ
-    for (const d of [-1, 1]) { line(g, [[d * 50, -84], [d * 74, -78], [d * 84, -98 + a * d]], '#2a2140', 13); line(g, [[d * 50, -84], [d * 74, -78], [d * 84, -98 + a * d]], '#6a55a3', 8); dot(g, d * 84, -100 + a * d, 10, '#f4c542'); }
-    poly(g, [[84, -150 - a], [100, -150 - a], [91, -126 - a], [103, -126 - a], [78, -84 - a], [85, -114 - a], [73, -114 - a]], '#ffe14a');   // 手に持ついなずま
-    for (const [x, y, t] of [[-94, -134, 0.4], [-80, -156, -0.5], [-100, -62, 0.9], [100, -60, -0.3]]) { g.save(); g.translate(x, y + a); g.rotate(t); box(g, -7, -4, 14, 8, 1, x === -80 ? '#ffd27a' : x === 100 ? '#9fd0ff' : '#ffb3a8'); g.restore(); }
-    g.restore();
-  },
+  hakaishin(g, f) { drawGod(g, f, 'god'); },            // 破壊の神と、その進化・クリスマスの衣装（絵は drawGod）
+  hanran(g, f) { drawGod(g, f, 'rebel'); },
+  hakaixmas(g, f) { drawGod(g, f, 'god', true); },
+  hanranxmas(g, f) { drawGod(g, f, 'rebel', true); },
   santafude(g, f) {                                    // サンタ帽の筆箱。ものさしのそりに乗り、えんぴつトナカイが引く
     const a = f ? 4 : -4, b = -a * 0.5;
     for (const [x, y, r, c] of [[-100, -120, 4, '#ffffff'], [-92, -72, 3, '#bfe9ff'], [-104, -44, 4, '#ffffff'], [38, -150, 4, '#ffffff'], [98, -142, 3, '#bfe9ff']]) dot(g, x, y + a, r, c);
@@ -641,6 +670,82 @@ const DRAW = {
   it_sniper(g) { g.strokeStyle = '#e2533f'; g.lineWidth = 6; g.beginPath(); g.arc(0, -32, 24, 0, 7); g.stroke(); for (const [a, b] of [[[-38, -32], [-12, -32]], [[38, -32], [12, -32]], [[0, -70], [0, -44]], [[0, 6], [0, -20]]]) line(g, [a, b], INK, 5); dot(g, 0, -32, 5, '#e2533f'); },
   it_fullnote(g) { box(g, -26, -64, 54, 62, 4, '#2f6fb3'); box(g, -18, -60, 44, 54, 2, '#fffdf6'); for (const y of [-50, -40, -30]) line(g, [[-12, y], [20, y]], '#a9c4d8', 2.5); for (let i = 0; i < 5; i++) dot(g, -24, -56 + i * 12, 3, '#cfd5dd'); poly(g, [[10, -40], [30, -18], [18, -18], [18, 2], [2, 2], [2, -18], [-10, -18]], '#f4c542'); },
   it_horn(g) { poly(g, [[-30, -38], [-30, -22], [22, -4], [22, -56]], '#f08a24'); g.beginPath(); g.ellipse(22, -30, 9, 26, 0, 0, 7); g.fillStyle = '#ffd08a'; g.fill(); box(g, -40, -38, 12, 16, 3, INK); line(g, [[-14, -20], [-10, -4]], INK, 6); line(g, [[38, -44], [46, -50]], '#e2533f', 4); line(g, [[40, -30], [50, -30]], '#e2533f', 4); },
+
+  /* ---------- 神への反逆編と、聖夜の敵 ---------- */
+  feather(g, f) {                                      // てんしの羽と輪をつけた、ほこり
+    const a = f ? 8 : -4;
+    for (const d of [-1, 1]) for (let i = 0; i < 2; i++) { g.beginPath(); g.ellipse(d * (27 + i * 3), -44 + i * 12 + a * (i ? 0.3 : 1), 19 - i * 5, 8, d * (-0.6 + i * 0.5), 0, 7); g.fillStyle = i ? '#dfe6fb' : '#fffefb'; g.fill(); line(g, [[d * 18, -42 + i * 10], [d * (36 + i), -50 + i * 18 + a * (i ? 0.3 : 1)]], '#b9c4e6', 2); }
+    for (let i = 0; i < 10; i++) { const t = i / 10 * 6.283 + (f ? 0.2 : 0); dot(g, Math.cos(t) * 16, -34 + Math.sin(t) * 14, 8, i % 2 ? '#b7b2c8' : '#cfcbe0'); }
+    dot(g, 0, -34, 17, '#cfcbe0'); face(g, -5, -36, 7, 'angry', 0);
+    g.strokeStyle = '#f4c542'; g.lineWidth = 5; g.beginPath(); g.ellipse(0, -66, 16, 5, 0, 0, 7); g.stroke();
+  },
+  judgepin(g, f) {                                     // てんびんを持った画びょう
+    const a = f ? 5 : -5;
+    poly(g, [[-5, -26], [5, -26], [0, 0]], '#cfd5dd'); line(g, [[0, -24], [0, -2]], '#8b96a5', 2);
+    g.beginPath(); g.ellipse(0, -30, 26, 9, 0, 0, 7); g.fillStyle = '#b98a1e'; g.fill(); box(g, -13, -70, 26, 40, 5, '#e0b02c'); box(g, -13, -70, 8, 40, 4, '#ffe08a'); g.beginPath(); g.ellipse(0, -72, 24, 9, 0, 0, 7); g.fillStyle = '#f4c542'; g.fill();
+    line(g, [[-40, -62 + a], [36, -62 - a]], '#6b4a12', 4); for (const [x, y] of [[-40, -62 + a], [36, -62 - a]]) { line(g, [[x - 9, y + 20], [x, y], [x + 9, y + 20]], '#6b4a12', 2); g.beginPath(); g.arc(x, y + 20, 11, 0, Math.PI); g.fillStyle = '#fff1c4'; g.fill(); }
+    face(g, -3, -52, 6, 'angry', 0); poly(g, [[-12, -80], [-8, -92], [-2, -82], [2, -95], [7, -82], [12, -91], [13, -79]], '#fffdf6');
+  },
+  yukidama(g, f) {                                     // マフラーを巻いた雪玉
+    const a = f ? 0.5 : 0; line(g, [[-24, -34], [-40, -46 + a * 8]], '#7a5232', 4); line(g, [[-36, -43], [-42, -38]], '#7a5232', 3); line(g, [[24, -32], [40, -40 - a * 8]], '#7a5232', 4);
+    dot(g, 0, -28, 28, '#c5dcf2'); dot(g, -2, -31, 25, '#f7fbff');
+    for (let i = 0; i < 4; i++) { const t = a * 2 + i * 1.6; dot(g, Math.cos(t) * 17, -29 + Math.sin(t) * 16, 3.5, '#d3e5f6'); }
+    dot(g, -13, -34, 4, INK); dot(g, 5, -34, 4, INK); line(g, [[-21, -44], [-9, -40]], INK, 3); line(g, [[13, -44], [1, -40]], INK, 3); poly(g, [[-6, -30], [-26, -26], [-5, -24]], '#f08a24');
+    g.strokeStyle = '#d8263a'; g.lineWidth = 8; g.lineCap = 'round'; g.beginPath(); g.arc(0, -34, 24, 0.35, 2.7); g.stroke(); line(g, [[17, -16], [26, -3]], '#b01828', 8);
+  },
+  raijin(g, f) {                                       // 雷雲の神。背中に消しゴムのたいこの輪を背負う
+    const a = f ? 5 : -5; g.strokeStyle = '#7a5a2a'; g.lineWidth = 6; g.beginPath(); g.arc(0, -92, 74, Math.PI * 1.02, Math.PI * 1.98); g.stroke();
+    for (let i = 0; i < 6; i++) { const t = Math.PI * (1.05 + i * 0.18), x = Math.cos(t) * 76, y = -92 + Math.sin(t) * 76; dot(g, x, y, 17, '#a8323a'); dot(g, x, y, 12, '#fbeed2'); for (let k = 0; k < 3; k++) { const q = k * 2.09 + i; dot(g, x + Math.cos(q) * 4.5, y + Math.sin(q) * 4.5, 3, '#2c2a3a'); } }
+    for (const [x, y, r, c] of [[-50, -26, 25, '#5b648f'], [50, -26, 25, '#5b648f'], [0, -20, 30, '#5b648f'], [-34, -52, 30, '#7c87b8'], [34, -52, 30, '#7c87b8'], [0, -46, 34, '#7c87b8'], [0, -88, 42, '#96a1d0'], [-30, -100, 20, '#96a1d0'], [30, -100, 20, '#96a1d0'], [-12, -116, 19, '#b3bce4'], [14, -118, 17, '#b3bce4']]) dot(g, x, y, r, c);
+    for (const x of [-44, -6, 34]) poly(g, [[x, -14], [x + 14, -14], [x + 7, 0], [x + 16, 0], [x - 5, 22], [x + 2, 6], [x - 7, 6]], '#ffe14a');
+    for (const d of [-1, 1]) { poly(g, [[d * 14, -122], [d * 30, -116], [d * 34, -150]], '#ffd84d'); line(g, [[d * 52, -62], [d * 78, -62 - a * d], [d * 86, -82 - a * d]], '#7c87b8', 15); line(g, [[d * 78, -70 - a * d], [d * 100, -104 - a * d]], '#f4c542', 8); line(g, [[d * 97, -99 - a * d], [d * 102, -107 - a * d]], '#f7dcae', 8); }
+    for (const x of [-20, 16]) { dot(g, x, -92, 12, '#fff'); dot(g, x - 4, -91, 5, '#b3261e'); } line(g, [[-36, -110], [-10, -101]], INK, 6); line(g, [[32, -110], [6, -101]], INK, 6);
+    poly(g, [[-26, -74], [22, -74], [14, -54], [-18, -54]], '#3a1020'); for (const x of [-20, 14]) poly(g, [[x - 5, -74], [x + 5, -74], [x, -60]], '#fff'); line(g, [[-14, -58], [10, -58]], '#e2533f', 5);
+  },
+  clockgod(g, f) {                                     // サビた柱時計の神。長い針を、やりとして持つ
+    const a = f ? 4 : -4; legs(g, f, -8, 22);
+    box(g, -30, -52, 60, 44, 6, '#5b3320'); box(g, -24, -48, 48, 36, 4, '#2a1810'); line(g, [[0, -52], [a * 2.2, -22]], '#c9972b', 4); dot(g, a * 2.2, -20, 9, '#f4c542');
+    for (let i = 0; i < 12; i++) { const t = i / 12 * 6.283 + (f ? 0.13 : 0); g.save(); g.translate(Math.cos(t) * 60, -98 + Math.sin(t) * 60); g.rotate(t); box(g, -7, -8, 15, 16, 3, '#7a4426'); g.restore(); }   // 歯車のふち
+    dot(g, 0, -98, 60, '#8f5230'); dot(g, 0, -98, 49, '#5b3320'); dot(g, 0, -98, 45, '#efe0bd');
+    for (let i = 0; i < 12; i++) { const t = i / 12 * 6.283, r = i % 3 ? 38 : 34; line(g, [[Math.cos(t) * 41, -98 + Math.sin(t) * 41], [Math.cos(t) * r, -98 + Math.sin(t) * r]], '#5b3320', i % 3 ? 2.5 : 5); }
+    for (const [x, y, r] of [[-40, -134, 7], [46, -70, 9], [30, -142, 5], [-50, -80, 5]]) dot(g, x, y, r, '#c9622f');
+    for (const x of [-17, 13]) { dot(g, x, -108, 9, '#fff'); dot(g, x - 3, -107, 4.5, '#b3261e'); } line(g, [[-32, -124], [-9, -116]], INK, 5); line(g, [[28, -124], [5, -116]], INK, 5);
+    line(g, [[0, -92], [-26, -82 + a]], INK, 6); line(g, [[0, -92], [24, -84 - a]], INK, 6); dot(g, 0, -92, 6, '#c9972b'); line(g, [[-12, -70], [-2, -74], [8, -70]], INK, 4);   // 針のひげ
+    poly(g, [[-26, -152], [-30, -182], [-13, -166], [0, -188], [13, -166], [30, -182], [26, -152]], '#c9972b'); for (const x of [-30, 0, 30]) dot(g, x, x ? -182 : -187, 4, '#ffe08a');
+    for (const d of [-1, 1]) line(g, [[d * 56, -84], [d * 78, -66 - a * d]], '#7a4426', 12); line(g, [[-84, 4], [-76, -140]], '#3a2418', 7); poly(g, [[-90, -136], [-74, -178], [-62, -134], [-76, -142]], '#d9dee6'); dot(g, -79, -66 + a, 9, '#8f5230'); dot(g, 80, -66 - a, 9, '#8f5230');
+  },
+  kamisabaki(g, f) {                                   // 折り紙の衣を着た、さばきの神。大きなハンコを振り下ろす
+    const a = f ? 5 : -5; for (let i = 0; i < 12; i++) { const t = i / 12 * 6.283; line(g, [[Math.cos(t) * 40, -124 + Math.sin(t) * 40], [Math.cos(t) * 58, -124 + Math.sin(t) * 58]], '#f4c542', 5); }
+    poly(g, [[0, -112], [-72, 0], [72, 0]], '#e9dcc0'); poly(g, [[0, -112], [-72, 0], [-20, 0]], '#fffaf0'); poly(g, [[0, -112], [20, 0], [72, 0]], '#d3c09a'); poly(g, [[-18, -84], [18, -84], [10, 0], [-10, 0]], '#b3263a'); for (const y of [-66, -48, -30, -12]) line(g, [[-7, y], [7, y]], '#f7d9a0', 4);
+    for (const [x, y] of [[-46, -18], [-34, -34], [44, -16], [34, -34]]) line(g, [[x - 9, y], [x + 9, y]], '#a9946a', 2.5);
+    poly(g, [[-40, -150], [0, -168], [40, -150], [32, -98], [0, -82], [-32, -98]], '#fffdf6'); poly(g, [[0, -168], [40, -150], [32, -98], [0, -82]], '#efe4cb'); line(g, [[0, -166], [0, -150]], '#cdb98c', 2.5);   // 紙の面
+    poly(g, [[-30, -132], [-6, -124], [-10, -114], [-27, -118]], '#b3263a'); poly(g, [[30, -132], [6, -124], [10, -114], [27, -118]], '#b3263a'); dot(g, -17, -121, 3, '#fff1a8'); dot(g, 17, -121, 3, '#fff1a8'); line(g, [[-12, -98], [0, -103], [12, -98]], '#5a1a24', 4.5); poly(g, [[-5, -146], [5, -146], [0, -134]], '#f4c542');
+    poly(g, [[-30, -156], [-22, -182], [22, -182], [30, -156], [0, -170]], '#3a2c4c'); box(g, -26, -188, 52, 9, 3, '#54406c');
+    line(g, [[38, -70], [70, -78 - a], [80, -98 - a]], '#efe4cb', 13); dot(g, 80, -100 - a, 9, '#f3c9a5'); line(g, [[80, -84 - a], [80, -138 - a]], '#8a5a34', 9); box(g, 60, -166 - a, 42, 32, 5, '#a8323a'); box(g, 60, -142 - a, 42, 9, 2, '#e2533f');   // ハンコのつち
+    line(g, [[-38, -70], [-66, -62 + a], [-78, -74 + a]], '#fffaf0', 13); box(g, -104, -108 + a, 34, 46, 3, '#fffdf6'); for (const y of [-98, -88, -78]) line(g, [[-98, y + a], [-77, y + a]], '#8b96a5', 2.5); line(g, [[-97, -104 + a], [-76, -68 + a]], '#d8263a', 5); line(g, [[-76, -104 + a], [-97, -68 + a]], '#d8263a', 5);
+  },
+  kamisama(g, f) {                                     // よごれの渦の上にいる、ひびわれた金の仮面の大神
+    const a = f ? 5 : -5;
+    for (let i = 0; i < 6; i++) { const d = i % 2 ? 1 : -1, k = i >> 1, y = -128 + k * 36, x = d * (88 + (k === 1 ? 14 : 0)); g.strokeStyle = ['#4a3a8c', '#3c2f5c', '#2c1f40'][k]; g.lineWidth = 17 - k * 2; g.lineCap = 'round'; g.beginPath(); g.moveTo(d * 30, -82 + k * 14); g.quadraticCurveTo(d * 74, y + 34, x, y + a * d * (k === 1 ? -1 : 1)); g.stroke(); dot(g, x, y + a * d * (k === 1 ? -1 : 1), 10 - k, ['#8d8a94', '#7a6aa8', '#5b648f'][k]); }   // 6本の腕
+    g.fillStyle = '#1d1430'; g.beginPath(); g.moveTo(-80, 0); g.bezierCurveTo(-92, -44, -62, -96, -42, -110); g.lineTo(42, -110); g.bezierCurveTo(62, -96, 92, -44, 80, 0); g.closePath(); g.fill();
+    for (const [x, y, r, c] of [[-46, -26, 22, '#4a3a8c'], [44, -24, 24, '#6f6a7c'], [0, -20, 24, '#7a4a8c'], [-24, -56, 17, '#6f6a7c'], [28, -58, 17, '#4a3a8c']]) { g.strokeStyle = c; g.lineWidth = 7; g.beginPath(); for (let i = 0; i <= 24; i++) { const t = i / 24 * 9 + (f ? 0.4 : 0), q = r * i / 24; g[i ? 'lineTo' : 'moveTo'](x + Math.cos(t) * q, y + Math.sin(t) * q); } g.stroke(); }
+    for (let i = 0; i < 9; i++) { const t = Math.PI * (1.02 + i * 0.12), r = i % 2 ? 70 : 60; poly(g, [[Math.cos(t - 0.1) * 40, -120 + Math.sin(t - 0.1) * 40], [Math.cos(t) * r, -120 + Math.sin(t) * r], [Math.cos(t + 0.1) * 40, -120 + Math.sin(t + 0.1) * 40]], i % 2 ? '#c9972b' : '#8a5a10'); }   // 冠の光
+    g.beginPath(); g.moveTo(-44, -148); g.quadraticCurveTo(0, -172, 44, -148); g.quadraticCurveTo(50, -104, 0, -70); g.quadraticCurveTo(-50, -104, -44, -148); g.fillStyle = '#f4c542'; g.fill(); g.beginPath(); g.moveTo(0, -160); g.quadraticCurveTo(28, -160, 44, -148); g.quadraticCurveTo(50, -104, 0, -70); g.fillStyle = '#d9a526'; g.fill();
+    for (const x of [-19, 19]) { poly(g, [[x - 14, -126], [x + 14, -126], [x + 9, -110], [x - 9, -110]], '#1d1430'); dot(g, x - 2, -118, 5, '#ff5a6a'); poly(g, [[x - 3, -110], [x + 3, -110], [x + 1, -78 + Math.abs(a)], [x - 1, -78 + Math.abs(a)]], '#4a3a8c'); }   // 黒いなみだ
+    line(g, [[-36, -136], [-8, -130]], '#6b4a12', 5); line(g, [[36, -136], [8, -130]], '#6b4a12', 5); poly(g, [[-14, -92], [14, -92], [8, -82], [-8, -82]], '#1d1430'); for (const x of [-7, 0, 7]) line(g, [[x, -92], [x, -88]], '#fff', 3);
+    line(g, [[10, -162], [4, -146], [16, -138], [8, -128]], '#6b4a12', 3.5); line(g, [[-40, -112], [-28, -104], [-32, -94]], '#6b4a12', 3); dot(g, 0, -148, 6, '#b3263a'); dot(g, -2, -150, 2, '#ffd0d8');
+  },
+  kurosanta(g, f) {                                    // サンタ帽をかぶった黒いゴミ袋。やぶれ目から、プレゼントがのぞく
+    const a = f ? 5 : -5; legs(g, f, -8, 26);
+    g.fillStyle = '#1c1a26'; g.beginPath(); g.moveTo(-20, -116); g.bezierCurveTo(-92, -100, -90, -8, -56, -5); g.lineTo(56, -5); g.bezierCurveTo(90, -8, 92, -100, 20, -116); g.fill();
+    g.fillStyle = '#34303f'; g.beginPath(); g.moveTo(-24, -112); g.bezierCurveTo(-76, -92, -74, -30, -58, -18); g.bezierCurveTo(-56, -60, -42, -92, -24, -112); g.fill(); line(g, [[40, -92], [56, -58], [52, -30]], '#3f3a4c', 4);
+    poly(g, [[-44, -44], [-30, -52], [-10, -42], [8, -50], [30, -42], [44, -48], [38, -16], [-38, -16]], '#0a0812');   // やぶれ目の口
+    box(g, -32, -38, 22, 20, 3, '#2f9d62'); box(g, -23, -38, 4, 20, 0, '#ffd84d'); box(g, -6, -34, 18, 16, 3, '#d8263a'); box(g, 1, -34, 4, 16, 0, '#fffdf6'); box(g, 16, -38, 20, 20, 3, '#3d8fd1'); box(g, 24, -38, 4, 20, 0, '#fff1a8'); for (const x of [-36, -14, 14, 34]) poly(g, [[x - 5, -47], [x + 5, -47], [x, -36]], '#e8edf6');
+    poly(g, [[-40, -88], [-10, -76], [-14, -64], [-36, -68]], '#ffe14a'); poly(g, [[38, -88], [10, -76], [14, -64], [34, -68]], '#ffe14a'); dot(g, -25, -72, 5, '#b3261e'); dot(g, 23, -72, 5, '#b3261e');
+    for (const d of [-1, 1]) { line(g, [[d * 66, -62], [d * 90, -72 + a * d], [d * 96, -92 + a * d]], '#1c1a26', 14); dot(g, d * 96, -96 + a * d, 11, '#fffdf6'); }
+    g.fillStyle = '#a81e2c'; g.beginPath(); g.moveTo(-34, -118); g.quadraticCurveTo(-26, -176, 22, -180 + a * 0.5); g.quadraticCurveTo(54, -172, 66, -142 + a); g.quadraticCurveTo(44, -158, 32, -150); g.lineTo(36, -118); g.closePath(); g.fill(); box(g, -42, -126, 84, 17, 8, '#fffdf6'); dot(g, 68, -138 + a, 11, '#fffdf6');
+    for (const [x, y] of [[-96, -140], [92, -24], [-92, -30]]) dot(g, x, y - a, 4, '#fff');
+  },
 
   /* ---------- 敵（左向き） ---------- */
   yarn(g, f) {
