@@ -84,6 +84,8 @@ const UNITS = [
 
   /* 秘伝：ガチャからは出ない。超スーパー激ムズコースを7つともクリアすると仲間になる、いちばん強い文具 */
   { id: 'sumiryu', name: '秘伝の巻物 スミリュウ', evo: '秘伝奥義の巻物 スミリュウ', cost: 5000, hp: 1e9, atk: 100000, range: 420, speed: 60, interval: 2.5, windup: 0.6, kb: 0, cd: 150, drawer: 8, area: true, crit: 0.3, stop: 1, revive: true, lastCut: 1, fx: 'night', shout: '秘伝・墨龍破', note: '古い巻物に封じられていた、墨の龍。ひと吹きで戦場を墨に染め、どんなよごれも消し飛ばす。' },
+  /* 季節限定の伝説レア：months の月（と、season の季節イベントを全員に開いている間）だけ、ほかの伝説レアと同じ確率で出る */
+  { id: 'santafude', name: '聖夜爆走！サンタふでばこ！', evo: '超聖夜爆走！サンタふでばこ！', cost: 3000, hp: 1e6, atk: 5000, range: 320, speed: 95, interval: 2.4, windup: 0.5, kb: 1, cd: 80, drawer: 7, months: [12], season: 'xmas', area: true, stop: 1.5, heal: 0.2, coin: 3, lastCut: 5, fx: 'xmas', shout: 'メリークリスマス', note: 'えんぴつトナカイが引く、ものさしのそりで夜空をかける。星と雪をまいて敵をまとめて止め、味方には元気のプレゼントを配る。' },
   /* 伝説レア：どのひきだしからも、1体ごとに10万回に1回だけ出る。
      randcut は攻撃が、monokeshi は体力が、けたちがい。monokeshi の攻撃は「けしごむ番」と同じ */
   { id: 'monokeshi', name: '絶対防壁！モノ消しゴム！', evo: '超絶対防壁！モノ消しゴム！', cost: 3500, hp: 5e8, atk: 6, range: 60, speed: 42, interval: 1.2, windup: 0.3, kb: 0, cd: 90, drawer: 7, note: 'けたちがいの体力で、すべてのよごれをせき止める伝説の壁。一歩も後ずさりしない。攻撃は「けしごむ番」と同じ。' },
@@ -132,7 +134,7 @@ const AFFINITY = {
   yotobari: { strong: ALL },
   yukishiro:{ strong: ['dust', 'paper', 'fluff'] },
   hoshiochi:{ strong: ['rubber', 'hard'], guard: ALL },
-  randcut: { strong: ALL }, monokeshi: { guard: ALL }, sumiryu: { strong: ALL, guard: ALL },
+  santafude: { strong: ALL }, randcut: { strong: ALL }, monokeshi: { guard: ALL }, sumiryu: { strong: ALL, guard: ALL },
   sakura: { strong: ['fluff'] },
   kabuto: { strong: ['paper'], guard: ['hard'] },
   uchiwa: { strong: ['wet', 'dust'] },
@@ -247,6 +249,7 @@ const THIRD = {
   yukishiro: ['絶対零度 ユキシロ・極', { crit: 0.5, slow: 2 }],
   hoshiochi: ['銀河の核 ホシオチ・極', { stop: 1, bossKill: 2 }],
   randcut: ['伝説神！ランドセルカッター！', { crit: 0.3, reach: 40, lastCut: 4 }],   // 第四形態から先は、下の MORE_FORMS
+  santafude: ['聖夜神！サンタふでばこ！', { stop: 2.5, heal: 0.3, coin: 4, lastCut: 3, reach: 60 }],
   sumiryu: ['天翔ける墨龍神 スミリュウ', { crit: 0.5, stop: 2, reach: 80 }],
   monokeshi: ['神域絶対防壁！モノ消しゴム！', {}],        // 体力は、下の THIRD_HP
   sakura: ['千年ざくらのスタンプ姫神', { heal: 0.09, slow: 1.5 }],
@@ -615,10 +618,14 @@ const GACHA_EVENTS = [
 ];
 const gachaEventOn = date => GACHA_EVENTS.find(e => (!e.month || e.month === date.getMonth() + 1) && date.getDate() >= e.from && date.getDate() <= e.to);
 const pickTypeOn = date => ALL[date.getMonth() % ALL.length];         // 属性ピックアップの、その月の属性
-/* イベントをふくめた確率。増えたぶんは、いちばん下のランクから引く */
-function gachaRates(gacha, event) {
+/* 伝説レア1体ぶんの確率(%)。10万回に1回 */
+const LEGEND = 0.001;
+/* イベントをふくめた確率。増えたぶんは、いちばん下のランクから引く。
+   legends：いま出る伝説レアの数。季節限定が加わっても、1体ごとの確率は変わらない */
+function gachaRates(gacha, event, legends = UNITS.filter(u => u.drawer === 7 && !u.months).length) {
   const rate = { ...gacha.rate }, low = Math.min(...Object.keys(rate));
   for (const k in (event && event.up) || {}) if (rate[k]) { const add = rate[k] * (event.up[k] - 1); rate[k] += add; rate[low] -= add; }
+  const more = LEGEND * legends - rate[7]; rate[7] += more; rate[low] -= more;
   return rate;
 }
 

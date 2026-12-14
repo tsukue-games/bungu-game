@@ -119,7 +119,10 @@ const isStar = u => u.drawer >= 6;                     // 限定と伝説レア�
 /* いま開かれているガチャのイベント（全員イベント、管理者モードで選んだもの、日付の順に優先） */
 const gachaEventNow = () => worldGacha() || GACHA_EVENTS.find(e => e.id === save.gachaEvent) || gachaEventOn(new Date());
 /* いまガチャに出る限定キャラ（管理者モードの「全イベント」か、限定まつりで全員） */
-const limitedNow = () => UNITS.filter(u => isLimited(u) && (save.allEvents || (gachaEventNow() || {}).allLimited || u.months.includes(new Date().getMonth() + 1)));
+const limitedNow = () => UNITS.filter(u => u.months && (save.allEvents || isLimited(u) && (gachaEventNow() || {}).allLimited || u.season && worldSeason({ id: u.season }) || u.months.includes(new Date().getMonth() + 1)));
+/* いまガチャに出る伝説レア。季節限定のものは、その季節だけ */
+const legendsNow = () => { const now = limitedNow(); return UNITS.filter(u => u.drawer === 7 && (!u.months || now.includes(u))); };
+const ratesNow = () => gachaRates(GACHAS[gachaNo], gachaEventNow(), legendsNow().length);
 /* 高すぎて、設備の「ノート」を上げないと呼べない文具の、必要なLv（0 なら、いらない） */
 const deskNoteFor = cost => Math.max(0, Math.ceil((cost / RULES.ideaMax[RULES.ideaMax.length - 1] - 1) / UPGRADES.note.step));
 const noteFor = cost => RULES.ideaMax.findIndex(m => m >= cost) + 1;   // その値段を払うのに必要なノートのLv
@@ -355,8 +358,8 @@ function unitRow(u) {
     const has = save.owned.includes(u.id), lv = levelOf(u.id), row = el('div', 'unit' + (has ? '' : isFamous(u) ? ' famous' : ' locked'));
     row.append(icon(u.id, has && formOf(u.id)));
     if (!has && isFamous(u)) {
-      row.append(el('div', '', `<strong>${u.name}</strong> <span class="notYet">まだ仲間でない</span><div class="aff">${affinityHtml(u)}</div>
-        <p>${u.note}<br>体力 ${bigNum(u.hp)}　攻撃 ${bigNum(u.atk)}　ひらめき ${u.cost}<br>${abilityText(u)}</p><p class="howGet">仲間にするには：${isSecret(u) ? `「金のひきだし」のガチャで出る（30万回に1回）。超スーパー激ムズコースを7つともクリアしても、もらえる（いま ${Math.min(SUPER.length, save.sup)} / ${SUPER.length}）` : 'ガチャで出る（10万回に1回）'}</p>`));
+      row.append(el('div', '', `<strong>${u.name}</strong> <span class="notYet">まだ仲間でない</span>${u.months ? ` <span class="notYet season">${monthText(u)}限定</span>` : ''}<div class="aff">${affinityHtml(u)}</div>
+        <p>${u.note}<br>体力 ${bigNum(u.hp)}　攻撃 ${bigNum(u.atk)}　ひらめき ${u.cost}<br>${abilityText(u)}</p><p class="howGet">仲間にするには：${isSecret(u) ? `「金のひきだし」のガチャで出る（30万回に1回）。超スーパー激ムズコースを7つともクリアしても、もらえる（いま ${Math.min(SUPER.length, save.sup)} / ${SUPER.length}）` : `${u.months ? monthText(u) + 'だけ、' : ''}ガチャで出る（10万回に1回）`}</p>`));
       return row;
     }
     if (!has) {
@@ -431,7 +434,7 @@ function gachaBanner() {
   box.innerHTML = `<small>ガチャのイベント（${when}）</small><strong>${e.name}</strong><p>${e.text}${e.pick ? `<br>今月の属性：${typeTag([type])}　${UNITS.filter(u => u.drawer === 4 && u.strong.includes(type)).length}体がとくい` : ''}</p>`;
 }
 function renderDrawer() {
-  const G = GACHAS[gachaNo], free = isFree(), e = gachaEventNow(), rate = gachaRates(G, e);
+  const G = GACHAS[gachaNo], free = isFree(), e = gachaEventNow(), rate = ratesNow();
   gachaBanner();
   $('gachaRanks').replaceChildren(...GACHAS.map((x, i) => {
     const b = button(`${x.name}<small>1回 シール${x.cost}枚</small>`, () => { gachaNo = i; $('pulled').replaceChildren(); renderDrawer(); }, x.id);
@@ -443,19 +446,19 @@ function renderDrawer() {
   $('btnPull10').textContent = `${e && e.extra ? `10連＋おまけ${e.extra}回` : '10連で引く'}（シール${price10(G)}枚）${e && e.off ? ' 3割引き' : ''}`;
   $('btnPull1').disabled = pulling || (!free && save.stickers < G.cost);
   $('btnPull10').disabled = pulling || save.stickers < price10(G);
-  $('limited').replaceChildren(...limitedNow().map(limitedCard));
+  $('limited').replaceChildren(...limitedNow().sort((a, b) => b.drawer - a.drawer).map(limitedCard));
   $('btnPullS').textContent = `超激レア以上確定（シール${RULES.drawerCostS}枚）`;
   $('btnPullS').disabled = pulling || save.stickers < RULES.drawerCostS;
   $('pullNote').textContent = `10連は、${RANK[G.sure]}以上が1つ必ず出ます。シールはステージのごほうびで集まります（課金はありません）。`;
-  $('rates').innerHTML = [8, 7, 6, 4, 3, 2, 1].filter(r => rate[r]).map(r => `<tr><td><strong>${RANK[r]}</strong></td><td>${Number(rate[r].toFixed(r === 8 ? 5 : 3))}%${r === 8 ? '（30万回に1回）' : r === 7 ? '（1体ごとに10万回に1回）' : ''}${rate[r] > G.rate[r] ? ' <b class="upMark">アップ中</b>' : ''}</td><td>${r === 1 ? 'ステージで仲間になった文具' : someNames(r === 6 ? limitedNow() : UNITS.filter(u => u.drawer === r))}</td></tr>`).join('');
+  $('rates').innerHTML = [8, 7, 6, 4, 3, 2, 1].filter(r => rate[r]).map(r => `<tr><td><strong>${RANK[r]}</strong></td><td>${Number(rate[r].toFixed(r === 8 ? 5 : 3))}%${r === 8 ? '（30万回に1回）' : r === 7 ? '（1体ごとに10万回に1回）' : ''}${r !== 7 && rate[r] > G.rate[r] ? ' <b class="upMark">アップ中</b>' : ''}</td><td>${r === 1 ? 'ステージで仲間になった文具' : someNames(r === 6 ? limitedNow().filter(isLimited) : r === 7 ? legendsNow() : UNITS.filter(u => u.drawer === r))}</td></tr>`).join('');
 }
 /* 今月の限定キャラの紹介 */
 function limitedCard(u) {
-  const has = save.owned.includes(u.id), lv = levelOf(u.id), max = lv >= RULES.maxLevel, d = defOf(u), p = powerOf(lv, formOf(u.id) === 2), box = el('div', 'limited');
-  const b = button(max ? 'Lv最大' : `限定確定で引く<br>シール${RULES.drawerCostL}枚`, () => pull(1, 6, u.id), 'gold');
+  const has = save.owned.includes(u.id), lv = levelOf(u.id), max = lv >= RULES.maxLevel, d = defOf(u), p = powerOf(lv, formOf(u.id) === 2), box = el('div', 'limited' + (u.season ? ' ' + u.season : ''));
+  const legend = u.drawer === 7, b = legend ? el('p', 'odds', '10万回に1回') : button(max ? 'Lv最大' : `限定確定で引く<br>シール${RULES.drawerCostL}枚`, () => pull(1, 6, u.id), 'gold');
   b.disabled = pulling || max || save.stickers < RULES.drawerCostL;
-  box.append(icon(u.id, has && formOf(u.id)), el('div', '', `<small>限定キャラ（${monthText(u)}だけガチャに登場）</small><strong>${has ? nameOf(u) + '　Lv' + lv : u.name}</strong>
-    <div class="aff">${affinityHtml(d)}</div><p>${u.note}<br>体力 ${Math.round(u.hp * p)}　攻撃 ${Math.round(u.atk * p)}　${abilityText(d)}<br>呼ぶ値段：ひらめき${u.cost}（ノートLv${noteFor(u.cost)}まで上げると呼べる）</p>${specialHtml(u)}`), b);
+  box.append(icon(u.id, has && formOf(u.id)), el('div', '', `<small>${legend ? 'クリスマス限定の伝説レア' : '限定キャラ'}（${monthText(u)}だけガチャに登場）</small><strong>${has ? nameOf(u) + '　Lv' + lv : u.name}</strong>
+    <div class="aff">${affinityHtml(d)}</div><p>${u.note}<br>体力 ${bigNum(u.hp * p)}　攻撃 ${bigNum(u.atk * p)}　${abilityText(d)}<br>呼ぶ値段：ひらめき${u.cost}（${deskNoteFor(u.cost) ? `設備の「ノート」をLv${deskNoteFor(u.cost)}` : `ノートLv${noteFor(u.cost)}`}まで上げると呼べる）</p>${specialHtml(u)}`), b);
   return box;
 }
 function pull(times, least, only) {
@@ -464,7 +467,7 @@ function pull(times, least, only) {
   const cost = only ? RULES.drawerCostL : least ? RULES.drawerCostS : ten ? price10(G) : isFree() ? 0 : G.cost;
   if (save.stickers < cost) return;
   const prizes = [], count = ten ? times10() : times;
-  const opt = { rate: gachaRates(G, e), limited: only ? [only] : limitedNow().map(u => u.id), pick: e && e.pick ? pickTypeOn(new Date()) : null };
+  const opt = { rate: ratesNow(), limited: only ? [only] : limitedNow().map(u => u.id), pick: e && e.pick ? pickTypeOn(new Date()) : null };
   for (let i = 0; i < count; i++) {
     const sure = ten && i === count - 1 && !prizes.some(p => p.rank >= G.sure && p.rank !== 5);
     const p = openDrawer(save.owned, save.levels, Math.random, { ...opt, least: least || (sure ? G.sure : 1) });
@@ -1027,7 +1030,7 @@ function drawTags(types, x, y) {
   });
 }
 
-const AURA = { yotobari: '#a08bff', yukishiro: '#d8f3ff', hoshiochi: '#ffb347', randcut: '#ff5a6a', monokeshi: '#3fd0a0', sumiryu: '#9a6bff' };
+const AURA = { yotobari: '#a08bff', yukishiro: '#d8f3ff', hoshiochi: '#ffb347', randcut: '#ff5a6a', santafude: '#ffd84d', monokeshi: '#3fd0a0', sumiryu: '#9a6bff' };
 function drawFighter(f) {
   const lane = (f.id * 7) % 22, y = GROUND + lane - 4, boss = f.def.boss, s = boss ? 1.25 : f.evo > 2 ? 1.16 + (f.evo - 2) * 0.03 : [1, 1.08, 1.16][f.evo] || 1;
   let x = f.x, rot = 0, bob = 0, frame = 0;
@@ -1078,6 +1081,11 @@ function drawEffects(dt) {
         g.moveTo(e.x + Math.cos(a) * r1, e.y + Math.sin(a) * r1); g.lineTo(e.x + Math.cos(a) * r2, e.y + Math.sin(a) * r2);
       }
       g.stroke();
+    } else if (e.kind === 'snow') {                     // 星と雪が、広い範囲にふりそそぐ
+      for (let i = 0; i < 26; i++) {
+        const r = k => { const v = Math.sin((i + 1) * k) * 999; return v - Math.floor(v); }, x = e.x + (r(12.9) - 0.5) * 620 + Math.sin(p * 5 + i) * 16, y = GROUND - 330 + r(78.2) * 130 + p * (190 + r(37.7) * 110);
+        if (i % 3) dot(g, x, y, 4 + r(5.1) * 5, '#fffdf6'); else drawEvo(g, [x, y, 'star']);
+      }
     } else if (e.kind === 'shot') {
       g.globalAlpha = 1; g.strokeStyle = e.side === 1 ? '#e8edf1' : '#ffb09c'; g.lineWidth = 5;
       g.strokeRect(e.from + (e.x - e.from) * p - 8, e.y - 6, 16, 10);
@@ -1150,7 +1158,7 @@ function handleEvents() {
       const fx = (unitOf(e.id) || {}).fx;
       if (fx === 'cutter') effects.push({ kind: 'slash', x: e.x, y, t: 0, life: 0.4 }, { kind: 'slash', x: e.x + 70, y: y - 20, t: 0, life: 0.45 }, { kind: 'slash', x: e.x - 50, y: y - 10, t: 0, life: 0.35 });
       else if (fx === 'slash') effects.push({ kind: 'slash', x: e.x, y, t: 0, life: 0.3 });
-      else if (fx && fx !== 'night' || ['stapler', 'sticky', 'lead', 'fountain'].includes(e.id)) effects.push({ kind: fx === 'beam' ? 'beam' : 'shot', side: e.side, from: e.from, x: e.x, y, t: 0, life: 0.14 });
+      else if (fx && fx !== 'night' && fx !== 'xmas' || ['stapler', 'sticky', 'lead', 'fountain'].includes(e.id)) effects.push({ kind: fx === 'beam' ? 'beam' : 'shot', side: e.side, from: e.from, x: e.x, y, t: 0, life: 0.14 });
       effects.push({ kind: 'spark', x: e.x, y, r: e.big || e.crit ? 52 : 26, color: e.side === 1 ? '#fff1a8' : '#ffb09c', t: 0, life: 0.28 });
       if (e.crit) effects.push({ kind: 'text', text: '大当たり！', color: '#d7ee3f', x: e.x, y: GROUND - 120, size: 30, t: 0, life: 0.8 });
       else if (e.guard && Math.random() < 0.5) effects.push({ kind: 'text', text: 'ガード', color: '#bfe4ff', x: e.x, y: GROUND - 115, size: 18, t: 0, life: 0.6 });
@@ -1161,6 +1169,9 @@ function handleEvents() {
       } else if (fx === 'night') {
         effects.push({ kind: 'wave', x: e.x, r: 330, color: '#a08bff', fill: '#1a1533', t: 0, life: 0.9 }, { kind: 'spark', x: e.x, y, r: 150, color: '#c9b8ff', t: 0, life: 0.6 }, { kind: 'text', text: unitOf(e.id).shout + '！', color: '#d3c6ff', x: e.x, y: GROUND - 165, size: 46, t: 0, life: 1 });
         shake = 14; Sound.play('boom');
+      } else if (fx === 'xmas') {
+        effects.push({ kind: 'wave', x: e.x, r: 320, color: '#ffd84d', fill: '#e6fbff', t: 0, life: 0.8 }, { kind: 'snow', x: e.x, t: 0, life: 1.5 }, { kind: 'text', text: unitOf(e.id).shout + '！', color: '#ffe68a', x: e.x, y: GROUND - 165, size: 42, t: 0, life: 1.1 });
+        shake = 10; Sound.play('boom'); Sound.play('note');
       } else if (fx === 'cutter') {
         effects.push({ kind: 'wave', x: e.x, r: 260, color: '#ff5a6a', fill: '#ffe1a8', t: 0, life: 0.6 }, { kind: 'text', text: unitOf(e.id).shout + '！', color: '#ffd84d', x: e.x, y: GROUND - 165, size: 40, t: 0, life: 0.9 });
         shake = 14; Sound.play('crit'); Sound.play('boom');
@@ -1212,6 +1223,7 @@ function handleEvents() {
     else if (e.type === 'summon' && isStar(unitOf(e.id))) {
       const u = unitOf(e.id), far = e.side === -1;
       effects.push({ kind: 'text', fixed: true, text: (duel ? (far ? $('foeLabel') : $('meLabel')).textContent + '：' + u.name : nameOf(u)) + '、参戦！', color: AURA[u.id], y: far ? 195 : 150, size: Math.min(44, viewW / 18), t: 0, life: 2 }, { kind: 'wave', x: far ? b.baseR - 25 : b.baseL + 25, r: 200, color: AURA[u.id], t: 0, life: 0.7 });
+      if (u.fx === 'xmas') effects.push({ kind: 'snow', x: far ? b.baseR - 25 : b.baseL + 25, t: 0, life: 2 });
       shake = 10; Sound.play('boom');
     } else if (e.type === 'summon' || e.type === 'note') Sound.play(e.type);
   }
