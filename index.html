@@ -41,7 +41,8 @@
     <p>シール <b id="stickers">0</b> 枚</p>
     <button class="musicBtn"></button>
     <button class="saveBtn">セーブ</button>
-    <button class="adminBtn">管理者</button>
+    <button class="adminBtn" hidden>管理者</button>
+    <button id="btnJudge" hidden>審査</button>
     <button id="btnBoss" hidden>運営</button>
   </header>
 
@@ -102,7 +103,7 @@
       <button id="btnMute">音 オン</button>
       <button class="typeBtn">属性表</button>
       <button id="btnTags">味方の札 オン</button>
-      <button id="btnAdmin" class="adminBtn">管理者</button>
+      <button id="btnAdmin" class="adminBtn" hidden>管理者</button>
       <button id="btnPause">一時停止</button>
     </div>
     <div class="hp foe"><em id="hpFoeNum"></em><i><b id="hpFoe"></b></i><span id="foeLabel">ゴミ箱の砦</span></div>
@@ -250,6 +251,13 @@
   <p class="note">番号は、その人のタイトル画面に「あなたの番号」として出ています。</p>
   <div id="people"></div>
 </dialog>
+<!-- 審査の画面（審査する人のアカウントだけに出る） -->
+<dialog id="judge" aria-labelledby="judgeTitle">
+  <header><h2 id="judgeTitle">最後のボスの審査</h2><button id="judgeClose" class="primary">閉じる</button></header>
+  <p id="judgeMsg" role="status"></p>
+  <p id="judgeRange" class="note"></p>
+  <div id="judgeList"></div>
+</dialog>
 <p id="notice" role="status" hidden></p>
 
 <script src="js/data.js"></script>
@@ -259,9 +267,11 @@
 <script src="js/crowd.js"></script>
 <script src="js/sound.js"></script>
 <script src="js/story.js"></script>
+<script src="js/super.js"></script>
 <script src="js/main.js"></script>
 <script src="js/evolve.js"></script>
 <script src="js/duel.js"></script>
+<script src="js/judge.js"></script>
 <script src="js/boss.js"></script>
 <script src="js/account.js"></script>
 </body>
