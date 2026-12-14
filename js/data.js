@@ -24,7 +24,7 @@ const TYPES = {
    fx:攻撃の見た目（shot=弾 beam=光線 boom=爆発）
    crit:大当たり(2倍)の確率 / coin:倒したときのひらめきの倍率
    unlock:このステージ数をクリアすると仲間になる（0 は最初から）
-   drawer:ひきだしから出る文具。2=レア 3=激レア 4=超激レア 6=限定 7=伝説レア
+   drawer:ひきだしから出る文具。2=レア 3=激レア 4=超激レア 6=限定 7=伝説レア 8=秘伝（ガチャからは出ない）
    lastCut:章の最後のボスを、この回数の攻撃で倒す
    months:限定キャラが、ガチャに出る月
    evo:Lv5で進化した、第二形態の名前（第三形態は、下の THIRD にある） */
@@ -82,6 +82,8 @@ const UNITS = [
   { id: 'yukishiro', name: '白銀の彫刻刀 ユキシロ', evo: '白銀の大彫刻刀 ユキシロ', cost: 2400, hp: 6500, atk: 650, range: 120, speed: 120, interval: 0.8, windup: 0.15, kb: 2, cd: 65, drawer: 6, months: [1, 4, 7, 10], area: true, crit: 0.35, revive: true, fx: 'slash', note: '雪のように白い刃。目にも止まらぬ速さで彫りつづけ、倒れても一度だけよみがえる。' },
   { id: 'hoshiochi', name: '流星の文鎮 ホシオチ', evo: '流星の大文鎮 ホシオチ', cost: 2500, hp: 15000, atk: 1200, range: 170, speed: 30, interval: 3, windup: 0.6, kb: 0, cd: 80, drawer: 6, months: [2, 5, 8, 11], area: true, push: 0.6, bossKill: 1.5, fx: 'boom', shout: '星おとし', note: '空から落ちてきた石の文鎮。一歩も引かず、すべての属性の攻撃を半分に受ける。' },
 
+  /* 秘伝：ガチャからは出ない。超スーパー激ムズコースを7つともクリアすると仲間になる、いちばん強い文具 */
+  { id: 'sumiryu', name: '秘伝の巻物 スミリュウ', evo: '秘伝奥義の巻物 スミリュウ', cost: 5000, hp: 1e9, atk: 100000, range: 420, speed: 60, interval: 2.5, windup: 0.6, kb: 0, cd: 150, drawer: 8, area: true, crit: 0.3, stop: 1, revive: true, lastCut: 1, fx: 'night', shout: '秘伝・墨龍破', note: '古い巻物に封じられていた、墨の龍。ひと吹きで戦場を墨に染め、どんなよごれも消し飛ばす。' },
   /* 伝説レア：どのひきだしからも、1体ごとに10万回に1回だけ出る。
      randcut は攻撃が、monokeshi は体力が、けたちがい。monokeshi の攻撃は「けしごむ番」と同じ */
   { id: 'monokeshi', name: '絶対防壁！モノ消しゴム！', evo: '超絶対防壁！モノ消しゴム！', cost: 3500, hp: 5e8, atk: 6, range: 60, speed: 42, interval: 1.2, windup: 0.3, kb: 0, cd: 90, drawer: 7, note: 'けたちがいの体力で、すべてのよごれをせき止める伝説の壁。一歩も後ずさりしない。攻撃は「けしごむ番」と同じ。' },
@@ -130,7 +132,7 @@ const AFFINITY = {
   yotobari: { strong: ALL },
   yukishiro:{ strong: ['dust', 'paper', 'fluff'] },
   hoshiochi:{ strong: ['rubber', 'hard'], guard: ALL },
-  randcut: { strong: ALL }, monokeshi: { guard: ALL },
+  randcut: { strong: ALL }, monokeshi: { guard: ALL }, sumiryu: { strong: ALL, guard: ALL },
   sakura: { strong: ['fluff'] },
   kabuto: { strong: ['paper'], guard: ['hard'] },
   uchiwa: { strong: ['wet', 'dust'] },
@@ -245,6 +247,7 @@ const THIRD = {
   yukishiro: ['絶対零度 ユキシロ・極', { crit: 0.5, slow: 2 }],
   hoshiochi: ['銀河の核 ホシオチ・極', { stop: 1, bossKill: 2 }],
   randcut: ['伝説神！ランドセルカッター！', { crit: 0.3, reach: 40, lastCut: 4 }],   // 第四形態から先は、下の MORE_FORMS
+  sumiryu: ['天翔ける墨龍神 スミリュウ', { crit: 0.5, stop: 2, reach: 80 }],
   monokeshi: ['神域絶対防壁！モノ消しゴム！', {}],        // 体力は、下の THIRD_HP
   sakura: ['千年ざくらのスタンプ姫神', { heal: 0.09, slow: 1.5 }],
   kabuto: ['無敵のおりがみ兜', { push: 0.4, guard: ['rubber'] }],
@@ -256,7 +259,7 @@ const THIRD = {
   choco: ['三つ星ショコラ皇帝', { coin: 3.5, stop: 0.8 }]
 };
 /* 第三形態に必要な進化メダルの数（レア度ごと。1=ふつう 2=レア 3=激レア 4=超激レア 5=イベント 6=限定 7=伝説レア） */
-const THIRD_COST = { 7: { medal: 15, gold: 4 }, 1: { medal: 3, gold: 0 }, 2: { medal: 4, gold: 0 }, 3: { medal: 6, gold: 0 }, 5: { medal: 6, gold: 0 }, 4: { medal: 8, gold: 1 }, 6: { medal: 12, gold: 3 } };
+const THIRD_COST = { 8: { medal: 30, gold: 8 }, 7: { medal: 15, gold: 4 }, 1: { medal: 3, gold: 0 }, 2: { medal: 4, gold: 0 }, 3: { medal: 6, gold: 0 }, 5: { medal: 6, gold: 0 }, 4: { medal: 8, gold: 1 }, 6: { medal: 12, gold: 3 } };
 const thirdCost = u => THIRD_COST[u.event ? 5 : u.drawer || 1];
 /* 第三形態の能力を、元の文具から組み立てる。u.third で取り出せる */
 function makeThird(u, [name, up]) {
@@ -621,7 +624,7 @@ function gachaRates(gacha, event) {
   return rate;
 }
 
-const RANK = { 7: '伝説レア', 6: '限定', 5: 'イベント', 1: 'ふつう', 2: 'レア', 3: '激レア', 4: '超激レア' };
+const RANK = { 8: '秘伝', 7: '伝説レア', 6: '限定', 5: 'イベント', 1: 'ふつう', 2: 'レア', 3: '激レア', 4: '超激レア' };
 
 /* レベルと進化を合わせた強さの倍率 */
 const powerOf = (lv, third) => (1 + RULES.levelUp * (lv - 1)) * (lv >= RULES.evoLevel ? RULES.evoBonus : 1) * (third ? RULES.thirdBonus : 1);

@@ -22,7 +22,7 @@ const chapterOf = i => CHAPTERS[Math.floor(i / 5)].name.split('　')[0];
 /* ステージの説明にそえる知らせ */
 function checkNote(i) {
   if (!needsCheck(i) || i < save.cleared || player.mode === 'local') return [];
-  return [el('p', 'checkNote', save.wait === i + 1 ? '<b>審査中</b>　合格すると、ごほうびをもらって次の章が開きます。待っている間も、ほかのステージで遊べます。' : '<b>審査つきのボス</b>　倒すと審査に出され、合格すると次の章が開きます。')];
+  return [el('p', 'checkNote', save.wait === i + 1 ? '<b>審査中</b>　合格すると、ごほうびをもらって次の章が開きます。待っている間も、ほかのステージで遊べます。' : '<b>審査つきのボス</b>　倒すと審査に出され、合格すると次の章が開きます。<br><small>審査とは：担当の人があなたの戦いの記録を見て、「合格」か「やり直し」を決めること。</small>')];
 }
 async function sendCheck() {
   const { id, mode, token } = player, stage = save.wait;

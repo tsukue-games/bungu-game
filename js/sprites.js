@@ -484,6 +484,25 @@ const DRAW = {
     poly(g, [[-84, -62 + a], [-72, -74 + a], [-64, -60 + a], [-74, -50 + a]], '#625c74'); poly(g, [[70, -88 - a], [82, -96 - a], [88, -82 - a], [76, -76 - a]], '#4a4558'); poly(g, [[-66, -108 - a], [-56, -114 - a], [-52, -102 - a]], '#4a4558');
   },
 
+  /* ---------- 秘伝 ---------- */
+  sumiryu(g, f) {                                      // 開いた巻物から立ちのぼる、墨の龍
+    const a = f ? 3 : -3, path = () => { g.beginPath(); g.moveTo(-4, -16); g.bezierCurveTo(-112, -22, -96, -104 + a, -22, -86); g.bezierCurveTo(40, -70, 84, -86 - a, 34, -132); }, body = (w, c) => { path(); g.lineWidth = w; g.strokeStyle = c; g.stroke(); };
+    g.lineCap = g.lineJoin = 'round';
+    for (const [x, y, r] of [[-66, -100, 13], [-84, -74, 11], [60, -62, 12], [-40, -110, 9], [74, -84, 9]]) dot(g, x, y + a, r, '#6d4fc4');   // 墨のけむり
+    for (const [x, y, dx, dy] of [[-86, -56, -24, -10], [-60, -96, -14, -20], [-10, -90, 4, -24], [40, -78, 20, 16]]) poly(g, [[x - dy * 0.3, y + dx * 0.3], [x + dx, y + dy + a], [x + dy * 0.3, y - dx * 0.3]], '#f4c542');
+    body(36, '#1d1a30'); body(16, '#3b3560'); g.setLineDash([2, 11]); body(8, '#f4c542'); g.setLineDash([]);
+    line(g, [[-70, -40], [-92, -24 - a], [-100, -30 - a]], '#1d1a30', 8); line(g, [[30, -70], [52, -50 + a], [62, -54 + a]], '#1d1a30', 8);
+    for (const [x, y] of [[-100, -30 - a], [62, -54 + a]]) for (const k of [-6, 0, 6]) line(g, [[x, y], [x + (x < 0 ? -9 : 9), y + k]], '#f4c542', 3);
+    poly(g, [[20, -126], [2, -176], [14, -160], [18, -184], [34, -146]], '#f4c542'); poly(g, [[36, -138], [40, -180], [48, -162], [62, -178], [54, -140]], '#e0a92c');
+    for (const [x, y, dx, dy] of [[10, -140, -28, -8], [8, -126, -32, 6], [12, -114, -26, 18]]) poly(g, [[x, y - 8], [x + dx, y + dy + a], [x, y + 8]], '#8f6bf0');
+    poly(g, [[6, -140], [34, -158], [64, -150], [96, -134], [98, -122], [70, -118], [40, -108], [12, -114]], '#1d1a30'); poly(g, [[40, -112], [70, -116], [92, -116], [84, -102], [56, -98]], '#2d2848');
+    for (const x of [62, 76, 88]) poly(g, [[x, -121], [x + 8, -122], [x + 4, -110]], '#fffdf6');
+    poly(g, [[42, -142], [62, -138], [58, -130], [44, -132]], '#ffdc3d'); dot(g, 54, -136, 3.4, '#d8263a'); line(g, [[38, -150], [64, -142]], '#f4c542', 4); dot(g, 90, -131, 2.5, '#8f6bf0');
+    line(g, [[90, -124], [104, -136 + a], [100, -156 + a]], '#f4c542', 3); line(g, [[86, -118], [106, -110 - a], [106, -92 - a]], '#f4c542', 3);
+    box(g, -66, -22, 132, 20, 3, '#f7ebd0'); box(g, -66, -8, 132, 6, 2, '#e2cfa4'); for (let x = -46; x < 50; x += 16) line(g, [[x, -18], [x + 7, -12]], '#4a3f66', 2.5);
+    for (const x of [-78, 62]) { box(g, x + 3, -36, 10, 40, 3, '#f4c542'); box(g, x, -29, 16, 28, 5, '#a8322c'); box(g, x, -29, 5, 28, 3, '#cf4a40'); }
+  },
+
   /* ---------- 伝説レア ---------- */
   randcut(g, f) {                                      // ランドセルの横から光る刃を広げた、はちまきの戦士
     const a = f ? 5 : -5;
@@ -985,7 +1004,7 @@ const EVO = {
   projector: [0, -68, 'crown'], safe: [0, -102, 'crown'], clock: [0, -88, 'crown'], lampking: [14, -110, 'crown'], trophy: [0, -110, 'star'],
   firstaid: [0, -84, 'star'], musicbox: [4, -108, 'crown'], typewriter: [-4, -104, 'star'], robot: [0, -106, 'crown'], telescope: [-4, -82, 'crown'],
   piggy: [22, -76, 'crown'], dictionary: [0, -108, 'crown'], rocket: [12, -80, 'star'], kaleid: [0, -82, 'star'], keysnake: [36, -100, 'crown'],
-  yotobari: [0, -138, 'star'], yukishiro: [0, -126, 'crown'], hoshiochi: [0, -122, 'crown'], randcut: [0, -128, 'star'], monokeshi: [0, -122, 'crown'],
+  yotobari: [0, -138, 'star'], yukishiro: [0, -126, 'crown'], hoshiochi: [0, -122, 'crown'], randcut: [0, -128, 'star'], monokeshi: [0, -122, 'crown'], sumiryu: [30, -160, 'star'],
   sakura: [0, -100, 'crown'], kabuto: [0, -100, 'star'], uchiwa: [0, -108, 'crown'], shiori: [0, -108, 'crown'], pumpkin: [-4, -84, 'crown'],
   tree: [0, -110, 'crown'], daruma: [0, -88, 'crown'], choco: [0, -94, 'crown']
 };
@@ -1031,7 +1050,7 @@ function drawThirdFront(g, [x, y, kind]) {
   for (const [dx, dy, r] of [[-34, 18, 8], [36, 4, 10], [30, 46, 6]]) poly(g, [[x + dx, y + dy - r], [x + dx + r * 0.28, y + dy - r * 0.28], [x + dx + r, y + dy], [x + dx + r * 0.28, y + dy + r * 0.28], [x + dx, y + dy + r], [x + dx - r * 0.28, y + dy + r * 0.28], [x + dx - r, y + dy], [x + dx - r * 0.28, y + dy - r * 0.28]], '#fffbe0');
 }
 /* 第三形態の色。最初の対応属性の色を使う */
-const thirdColor = name => { if (name === 'monokeshi') return '#12805f'; const u = UNITS.find(x => x.id === name), t = u && (u.strong.length === ALL.length || u.guard.length === ALL.length ? null : u.strong[0] || u.guard[0]); return t ? { dust: '#7c86a8', wet: '#5b49b8', paper: '#c2902a', rubber: '#d8552b', hard: '#3a7fc0', fluff: '#d9539a' }[t] : '#b3261e'; };
+const thirdColor = name => { const own = { monokeshi: '#12805f', sumiryu: '#5a2fb8' }[name]; if (own) return own; const u = UNITS.find(x => x.id === name), t = u && (u.strong.length === ALL.length || u.guard.length === ALL.length ? null : u.strong[0] || u.guard[0]); return t ? { dust: '#7c86a8', wet: '#5b49b8', paper: '#c2902a', rubber: '#d8552b', hard: '#3a7fc0', fluff: '#d9539a' }[t] : '#b3261e'; };
 
 /* 第四形態から先の色と、背中に広がる刃の輪。形態が上がるほど、刃が増えて大きくなる。最後は虹色 */
 const FORM_COLORS = [, , , '#ff7a2e', '#e8431c', '#e0b400', '#5a49d8', '#0f9fb0', '#27a35a', '#e0389a'];

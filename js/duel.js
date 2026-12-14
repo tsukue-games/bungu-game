@@ -57,7 +57,7 @@ async function loadInfo() {
 
 /* 文具を8つまで選ぶ画面 */
 function pickView() {
-  const L = lobby, who = L.who, formIn = id => Math.min(2, formOf(id)), list = UNITS.filter(u => L.fair ? u.drawer !== 7 : save.owned.includes(u.id) && !deskNoteFor(u.cost));   // 「公平」では、伝説レアは使えない。対戦は設備なしなので、高すぎて呼べない文具も外す
+  const L = lobby, who = L.who, formIn = id => Math.min(2, formOf(id)), list = UNITS.filter(u => L.fair ? !(u.drawer >= 7) : save.owned.includes(u.id) && !deskNoteFor(u.cost));   // 「公平」では、伝説レアは使えない。対戦は設備なしなので、高すぎて呼べない文具も外す
   if (!L.picks[who]) { const first = who ? STARTER : save.team; L.picks[who] = first.filter(id => list.some(u => u.id === id)); if (!L.picks[who].length) L.picks[who] = list.slice(0, 3).map(u => u.id); }
   const mine = L.picks[who], name = L.kind === 'local' ? (who ? '右（赤）の人' : '左（青）の人') : 'あなた';
   const grid = el('div', 'pickGrid');
@@ -97,7 +97,7 @@ function donePick() {
 const randomTheme = () => { const t = Object.keys(VERSUS_SKY); return t[Math.floor(Math.random() * t.length)]; };
 /* コンピューターの編成：壁2つ・安い文具2つ・中くらい2つ・切り札2つ */
 function cpuTeam() {
-  const ids = ['eraser', 'notebook'], pick = (n, ok) => { const list = UNITS.filter(u => u.drawer !== 7 && ok(u) && !ids.includes(u.id)); while (n-- && list.length) ids.push(list.splice(Math.floor(Math.random() * list.length), 1)[0].id); };
+  const ids = ['eraser', 'notebook'], pick = (n, ok) => { const list = UNITS.filter(u => !(u.drawer >= 7) && ok(u) && !ids.includes(u.id)); while (n-- && list.length) ids.push(list.splice(Math.floor(Math.random() * list.length), 1)[0].id); };
   pick(2, u => u.cost <= 220); pick(2, u => u.cost > 220 && u.cost <= 600); pick(2, u => u.cost > 600 && u.cost <= 1300);
   const mine = Object.values(lobby.teams[0].levels), lv = Math.round(mine.reduce((a, b) => a + b, 0) / mine.length);
   return cleanTeam({ ids, levels: Object.fromEntries(ids.map(id => [id, lv])), third: ids.slice(0, lobby.teams[0].third.length) }, lobby.fair);   // 第三形態の数も、あなたに合わせる

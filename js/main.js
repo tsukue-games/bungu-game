@@ -45,9 +45,11 @@ function cleanSave(raw) {
 /* ステージで仲間になる文具を加え、編成の空きをうめる */
 function tidySave() {
   for (const u of UNITS) if (!u.drawer && u.unlock <= save.cleared && !save.owned.includes(u.id)) joinUnit(u.id);
+  if (save.sup >= SUPER.length) for (const u of UNITS) if (isSecret(u) && !save.owned.includes(u.id)) joinUnit(u.id);   // 激ムズコース完全クリアのごほうび
   save.team = save.team.filter(id => save.owned.includes(id)).slice(0, RULES.teamSize);
   if (!save.team.length) save.team = save.owned.slice(0, RULES.teamSize);
 }
+function isSecret(u) { return u.drawer === 8; }
 function joinUnit(id) {
   save.owned.push(id);
   if (save.team.length < RULES.teamSize) save.team.push(id);
@@ -163,7 +165,7 @@ function renderStages() {
     if (i * per > cleared) b.classList.add('shut');
     tabs.append(b);
   });
-  const lead = story ? [el('p', 'storyLead', `授業中も、机の上では戦いが始まっている。先生に見つからないように進もう！<br>${medalHtml()}`)] : sup ? [el('p', 'superLead', '<b>いちばん強い文具をそろえた人だけが挑める、7つのコース。</b><br>審査はなし。クリアしたコースは、もう一度できない。「特攻！ランドセルカッター！」の「最後のボスを数発で倒す」力も、ここのボスには効かない。')] : openEvents().map(eventBanner);
+  const lead = story ? [el('p', 'storyLead', `授業中も、机の上では戦いが始まっている。先生に見つからないように進もう！<br>${medalHtml()}`)] : sup ? [el('p', 'superLead', '<b>いちばん強い文具をそろえた人だけが挑める、7つのコース。</b><br>審査はなし。クリアしたコースは、もう一度できない。「特攻！ランドセルカッター！」の「最後のボスを数発で倒す」力も、ここのボスには効かない。<br><b>7コースすべてクリアすると、化け物級の「秘伝」キャラが仲間になる！</b>')] : openEvents().map(eventBanner);
   $('chapters').replaceChildren(routeTabs(), ...worldBanner(), ...lead, tabs, ...chapters.map((c, ci) => {
     if (ci !== chapterNo) return '';
     const box = el('div', 'chapter' + (ci * per > cleared ? ' shut' : ''),
@@ -326,7 +328,7 @@ function renderTeam() {
     if (t) b.style.setProperty('--c', TYPES[t].color);
     return b;
   }));
-  $('rankFilter').replaceChildren(...[0, 7, 4, 3, 2, 6, 5, 1].map(r => {
+  $('rankFilter').replaceChildren(...[0, 8, 7, 4, 3, 2, 6, 5, 1].map(r => {
     const all = UNITS.filter(u => !r || rankOf(u) === r), b = button(`${r ? RANK[r] : 'ぜんぶ'} <small>${all.filter(u => save.owned.includes(u.id)).length}/${all.length}</small>`, () => { rankPick = r; listMax = 60; renderTeam(); });
     b.setAttribute('aria-pressed', rankPick === r);
     return b;
@@ -336,7 +338,7 @@ function renderTeam() {
 }
 /* 文具ずかん。数が多いので60体ずつ見せる */
 function renderUnitList() {
-  const order = [7, 6, 5, 4, 3, 2, 1], word = findText.normalize('NFKC').trim(), has = u => save.owned.includes(u.id);
+  const order = [8, 7, 6, 5, 4, 3, 2, 1], word = findText.normalize('NFKC').trim(), has = u => save.owned.includes(u.id);
   const list = UNITS.filter(u => (!rankPick || rankOf(u) === rankPick) && (!ownedOnly || has(u)) && (!typePick || defOf(u).strong.includes(typePick) || defOf(u).guard.includes(typePick)) && (!word || has(u) && nameOf(u).normalize('NFKC').includes(word)))
     .sort((a, b) => order.indexOf(rankOf(a)) - order.indexOf(rankOf(b)) || has(b) - has(a) || levelOf(b.id) - levelOf(a.id));
   const out = []; let r = 0;
@@ -353,7 +355,7 @@ function unitRow(u) {
     const has = save.owned.includes(u.id), lv = levelOf(u.id), row = el('div', 'unit' + (has ? '' : ' locked'));
     row.append(icon(u.id, has && formOf(u.id)));
     if (!has) {
-      row.append(el('div', '', `<strong>？？？</strong><p>${u.event ? `イベント「${EVENTS.find(v => v.unit === u.id).name}」（${monthText(EVENTS.find(v => v.unit === u.id))}）でもらえる` : u.drawer ? `ガチャで出る（${RANK[u.drawer]}${isLimited(u) ? '：' + monthText(u) : ''}）` : `ステージ${u.unlock}をクリアすると仲間になる`}</p>`));
+      row.append(el('div', '', `<strong>？？？</strong><p>${u.event ? `イベント「${EVENTS.find(v => v.unit === u.id).name}」（${monthText(EVENTS.find(v => v.unit === u.id))}）でもらえる` : isSecret(u) ? '超スーパー激ムズコースを7つともクリアすると、仲間になる（秘伝）' : u.drawer ? `ガチャで出る（${RANK[u.drawer]}${isLimited(u) ? '：' + monthText(u) : ''}）` : `ステージ${u.unlock}をクリアすると仲間になる`}</p>`));
       return row;
     }
     const st = evoState(u), form = formOf(u.id), power = powerOf(lv, form >= 2), ab = abilityText(defOf(u));
@@ -757,9 +759,9 @@ function clearMain(i) {
 function endSuper() {
   const i = stageNo, home = ['作戦ノートへ', () => show('prep')];
   if (i !== save.sup) return popup('クリア！', 'このコースのごほうびは、もう受け取っています。', [home]);
-  save.sup = i + 1; save.stickers += SUPER[i].reward; store();
-  const last = save.sup >= SUPER.length;
-  popup(last ? '7コース完全クリア！！' : `コース${i + 1} クリア！`, `シールを${SUPER[i].reward}枚もらった！\nこのコースは、もう一度できない。${last ? '\nすべての超スーパー激ムズコースを制覇した！' : `\n次のコースのごほうびは、シール${SUPER[i + 1].reward}枚。`}`, [...(last ? [] : [['次のコース', () => startBattle(i + 1, null, 'super')]]), home]);
+  save.sup = i + 1; save.stickers += SUPER[i].reward; tidySave(); store();
+  const last = save.sup >= SUPER.length, secret = UNITS.find(isSecret);
+  popup(last ? '7コース完全クリア！！' : `コース${i + 1} クリア！`, `シールを${SUPER[i].reward}枚もらった！\nこのコースは、もう一度できない。${last ? '\nすべての超スーパー激ムズコースを制覇した！\n秘伝「' + secret.name + '」が仲間になった！' : `\n次のコースのごほうびは、シール${SUPER[i + 1].reward}枚。`}`, [...(last ? [] : [['次のコース', () => startBattle(i + 1, null, 'super')]]), home]);
 }
 
 /* 授業中ストーリーのクリア。シールと進化メダルをもらう */
@@ -1019,7 +1021,7 @@ function drawTags(types, x, y) {
   });
 }
 
-const AURA = { yotobari: '#a08bff', yukishiro: '#d8f3ff', hoshiochi: '#ffb347', randcut: '#ff5a6a', monokeshi: '#3fd0a0' };
+const AURA = { yotobari: '#a08bff', yukishiro: '#d8f3ff', hoshiochi: '#ffb347', randcut: '#ff5a6a', monokeshi: '#3fd0a0', sumiryu: '#9a6bff' };
 function drawFighter(f) {
   const lane = (f.id * 7) % 22, y = GROUND + lane - 4, boss = f.def.boss, s = boss ? 1.25 : f.evo > 2 ? 1.16 + (f.evo - 2) * 0.03 : [1, 1.08, 1.16][f.evo] || 1;
   let x = f.x, rot = 0, bob = 0, frame = 0;

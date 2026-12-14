@@ -38,7 +38,7 @@ async function readNews() {
     d = await r.json();
   } catch (e) { return; }                                        // つながらないときは、次の回にまた聞く
   if (player.id !== id || player.token !== token) return;
-  player.no = d.no; player.boss = !!d.boss; player.judge = !!d.judge; player.todo = Number(d.todo) || 0;
+  player.no = d.no; player.boss = !!d.boss; player.judge = !!d.judge; player.todo = Number(d.todo) || 0; player.mail = Number(d.mail) || 0;
   const reset = !player.boss && dropAdmin();                    // 管理者モードは、運営だけのもの
   if (reset) store();
   const gifts = d.gifts.filter(g => g.id > save.giftNo), sum = gifts.reduce((a, g) => a + g.n, 0);
@@ -57,7 +57,8 @@ async function readNews() {
   if ((changed || gifts.length || judged || reset) && !$('prep').hidden && !pulling && tab !== 'duel') renderPrep();
 }
 function showBoss() {
-  $('btnBoss').hidden = !player.boss;
+  $('btnBoss').hidden = !player.boss; $('btnBoss').textContent = player.mail ? `運営（${player.mail}）` : '運営'; $('btnBoss').classList.toggle('todo', player.mail > 0);
+  showFeedback();
   document.querySelectorAll('.adminBtn').forEach(b => { b.hidden = !player.boss; });
   if (!player.boss && $('admin').open) $('admin').close();
   $('btnJudge').hidden = !player.judge; $('btnJudge').textContent = player.todo ? `審査（${player.todo}）` : '審査'; $('btnJudge').classList.toggle('todo', player.todo > 0);
@@ -82,6 +83,7 @@ async function openBoss() {
   const d = await askBoss('people', {});
   if (!d) return;
   sayB('');
+  readFeedback();
   $('peopleCount').textContent = `${d.count}人`;
   $('people').replaceChildren(...d.list.map(p => {
     const row = el('div', 'person');
