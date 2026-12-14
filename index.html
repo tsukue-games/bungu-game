@@ -8,13 +8,14 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="文具戦線">
 <title>つくえの文具戦線</title>
-<link rel="stylesheet" href="css/game.css">
+<link rel="stylesheet" href="css/game.css?v=56">
 </head>
 <body>
 
 <!-- タイトル画面 -->
 <section id="title" class="screen">
   <div class="parade" id="parade" aria-hidden="true"></div>
+  <button class="newVer" hidden>新しい版があります。押すと新しくなります</button>
   <h1>つくえの<br>文具戦線</h1>
   <p>夜の机に、よごれ軍団がやってきた。<br>文房具たちを呼び出して、ゴミ箱の砦を落とそう。</p>
   <div class="row">
@@ -22,7 +23,7 @@
     <button id="btnNew" class="primary">はじめての人（新しく作る）</button>
     <button id="btnLeave" hidden>ほかの人に代わる</button>
     <button id="titleSave" class="saveBtn" hidden>セーブ・ロード</button>
-    <button class="feedBtn" hidden>フィードバックを送る</button>
+    <button class="feedBtn">フィードバックを送る</button>
     <button id="titleAdmin" class="adminBtn" hidden>管理者モード</button>
   </div>
   <p id="myNo" class="note"></p>
@@ -42,12 +43,13 @@
     <p>シール <b id="stickers">0</b> 枚</p>
     <button class="musicBtn"></button>
     <button class="saveBtn">セーブ</button>
-    <button class="feedBtn" hidden>フィードバック</button>
+    <button class="feedBtn">フィードバック</button>
     <button class="adminBtn" hidden>管理者</button>
     <button id="btnJudge" hidden>審査</button>
     <button id="btnBoss" hidden>運営</button>
   </header>
 
+  <button class="newVer" hidden>新しい版があります。押すと新しくなります</button>
   <div id="tab-stage" class="sheet">
     <div id="chapters"></div>
     <div id="stageInfo"></div>
@@ -59,7 +61,7 @@
     <div class="evoBar"><p id="evoBar"></p><button id="btnEvolve" class="primary">進化</button></div>
     <h2>文具ずかん <small>属性でしぼりこみ</small></h2>
     <div id="rankFilter"></div>
-    <div class="finder"><label><input id="ownedOnly" type="checkbox" checked> 仲間だけ見る</label><label>名前でさがす <input id="findUnit" type="search" placeholder="例：忍者"></label></div>
+    <div class="finder"><label><input id="ownedOnly" type="checkbox" checked> 仲間だけ見る（伝説レアと秘伝はいつも出ます）</label><label>名前でさがす <input id="findUnit" type="search" placeholder="例：忍者"></label></div>
     <div id="typeFilter"></div>
     <button class="typeBtn">属性表を見る</button>
     <div id="unitList"></div>
@@ -278,20 +280,20 @@
 </dialog>
 <p id="notice" role="status" hidden></p>
 
-<script src="js/data.js"></script>
-<script src="js/engine.js"></script>
-<script src="js/versus.js"></script>
-<script src="js/sprites.js"></script>
-<script src="js/crowd.js"></script>
-<script src="js/sound.js"></script>
-<script src="js/story.js"></script>
-<script src="js/super.js"></script>
-<script src="js/main.js"></script>
-<script src="js/evolve.js"></script>
-<script src="js/duel.js"></script>
-<script src="js/judge.js"></script>
-<script src="js/boss.js"></script>
-<script src="js/feedback.js"></script>
-<script src="js/account.js"></script>
+<script src="js/data.js?v=56"></script>
+<script src="js/engine.js?v=56"></script>
+<script src="js/versus.js?v=56"></script>
+<script src="js/sprites.js?v=56"></script>
+<script src="js/crowd.js?v=56"></script>
+<script src="js/sound.js?v=56"></script>
+<script src="js/story.js?v=56"></script>
+<script src="js/super.js?v=56"></script>
+<script src="js/main.js?v=56"></script>
+<script src="js/evolve.js?v=56"></script>
+<script src="js/duel.js?v=56"></script>
+<script src="js/judge.js?v=56"></script>
+<script src="js/boss.js?v=56"></script>
+<script src="js/feedback.js?v=56"></script>
+<script src="js/account.js?v=56"></script>
 </body>
 </html>
