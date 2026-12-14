@@ -3,7 +3,7 @@
    ・送る側：「フィードバック」ボタンから、種類と文を選んで送る
    ・読む側：運営の画面（boss.js）の「とどいたフィードバック」に出る
    ・文は、ほかの人には見えない。送った人の番号（No.）だけがいっしょに届く
-   ・このブラウザの中だけで遊ぶとき（local）は、届け先がないのでボタンを出さない
+   ・ボタンはいつも出す。送れないとき（入る前・このブラウザの中だけで遊ぶとき）は、わけを書く
    ===================================================================== */
 const FEED_KINDS = { bug: 'こまったこと・動かない', want: 'こうしてほしい', say: '感想' }, FEED_MAX = 300;
 const sayF = text => { $('feedMsg').textContent = text; };
@@ -12,9 +12,8 @@ $('feedText').maxLength = FEED_MAX;
 const countFeed = () => { $('feedCount').textContent = `${$('feedText').value.length} / ${FEED_MAX}文字`; };
 $('feedText').oninput = countFeed;
 
-/* ボタンを出すかどうか。お知らせのたびに boss.js から呼ばれる */
-function showFeedback() { document.querySelectorAll('.feedBtn').forEach(b => { b.hidden = !player.id || player.mode === 'local'; }); }
-document.querySelectorAll('.feedBtn').forEach(b => b.onclick = () => { sayF(''); countFeed(); $('feedback').showModal(); $('feedText').focus(); });
+const whyNoFeed = () => !player.id ? '先に「パスワードで入る」か「はじめての人」から入ると、送れます。' : player.mode === 'local' ? 'この遊び方では送れません。インターネット版で送ってください。' : '';
+document.querySelectorAll('.feedBtn').forEach(b => b.onclick = () => { const why = whyNoFeed(); sayF(why); $('feedGo').disabled = !!why; countFeed(); $('feedback').showModal(); $('feedText').focus(); });
 $('feedClose').onclick = () => $('feedback').close();
 
 let feeding = false;

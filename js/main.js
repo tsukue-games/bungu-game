@@ -339,7 +339,7 @@ function renderTeam() {
 /* 文具ずかん。数が多いので60体ずつ見せる */
 function renderUnitList() {
   const order = [8, 7, 6, 5, 4, 3, 2, 1], word = findText.normalize('NFKC').trim(), has = u => save.owned.includes(u.id);
-  const list = UNITS.filter(u => (!rankPick || rankOf(u) === rankPick) && (!ownedOnly || has(u)) && (!typePick || defOf(u).strong.includes(typePick) || defOf(u).guard.includes(typePick)) && (!word || has(u) && nameOf(u).normalize('NFKC').includes(word)))
+  const list = UNITS.filter(u => (!rankPick || rankOf(u) === rankPick) && (!ownedOnly || has(u) || isFamous(u)) && (!typePick || defOf(u).strong.includes(typePick) || defOf(u).guard.includes(typePick)) && (!word || (has(u) || isFamous(u)) && nameOf(u).normalize('NFKC').includes(word)))
     .sort((a, b) => order.indexOf(rankOf(a)) - order.indexOf(rankOf(b)) || has(b) - has(a) || levelOf(b.id) - levelOf(a.id));
   const out = []; let r = 0;
   for (const u of list.slice(0, listMax)) { if (rankOf(u) !== r) { r = rankOf(u); out.push(el('h3', '', RANK[r])); } out.push(unitRow(u)); }
@@ -349,13 +349,20 @@ function renderUnitList() {
 }
 $('ownedOnly').onchange = () => { ownedOnly = $('ownedOnly').checked; listMax = 60; renderUnitList(); };
 $('findUnit').oninput = () => { findText = $('findUnit').value; listMax = 60; renderUnitList(); };
+/* 伝説レアと秘伝は、仲間でなくても、いつもずかんに名前と絵を出す（いることに気づけるように） */
+const isFamous = u => u.drawer >= 7;
 /* 長い名前の一覧を、はじめの数体だけにする */
 const someNames = list => list.slice(0, 8).map(u => u.name).join('、') + (list.length > 8 ? ` など全${list.length}体` : '');
 function unitRow(u) {
-    const has = save.owned.includes(u.id), lv = levelOf(u.id), row = el('div', 'unit' + (has ? '' : ' locked'));
+    const has = save.owned.includes(u.id), lv = levelOf(u.id), row = el('div', 'unit' + (has ? '' : isFamous(u) ? ' famous' : ' locked'));
     row.append(icon(u.id, has && formOf(u.id)));
+    if (!has && isFamous(u)) {
+      row.append(el('div', '', `<strong>${u.name}</strong> <span class="notYet">まだ仲間でない</span><div class="aff">${affinityHtml(u)}</div>
+        <p>${u.note}<br>体力 ${bigNum(u.hp)}　攻撃 ${bigNum(u.atk)}　ひらめき ${u.cost}<br>${abilityText(u)}</p><p class="howGet">仲間にするには：${isSecret(u) ? `超スーパー激ムズコースを7つともクリアする（いま ${Math.min(SUPER.length, save.sup)} / ${SUPER.length}）` : 'ガチャで出る（10万回に1回）'}</p>`));
+      return row;
+    }
     if (!has) {
-      row.append(el('div', '', `<strong>？？？</strong><p>${u.event ? `イベント「${EVENTS.find(v => v.unit === u.id).name}」（${monthText(EVENTS.find(v => v.unit === u.id))}）でもらえる` : isSecret(u) ? '超スーパー激ムズコースを7つともクリアすると、仲間になる（秘伝）' : u.drawer ? `ガチャで出る（${RANK[u.drawer]}${isLimited(u) ? '：' + monthText(u) : ''}）` : `ステージ${u.unlock}をクリアすると仲間になる`}</p>`));
+      row.append(el('div', '', `<strong>？？？</strong><p>${u.event ? `イベント「${EVENTS.find(v => v.unit === u.id).name}」（${monthText(EVENTS.find(v => v.unit === u.id))}）でもらえる` : u.drawer ? `ガチャで出る（${RANK[u.drawer]}${isLimited(u) ? '：' + monthText(u) : ''}）` : `ステージ${u.unlock}をクリアすると仲間になる`}</p>`));
       return row;
     }
     const st = evoState(u), form = formOf(u.id), power = powerOf(lv, form >= 2), ab = abilityText(defOf(u));

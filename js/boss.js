@@ -58,7 +58,6 @@ async function readNews() {
 }
 function showBoss() {
   $('btnBoss').hidden = !player.boss; $('btnBoss').textContent = player.mail ? `運営（${player.mail}）` : '運営'; $('btnBoss').classList.toggle('todo', player.mail > 0);
-  showFeedback();
   document.querySelectorAll('.adminBtn').forEach(b => { b.hidden = !player.boss; });
   if (!player.boss && $('admin').open) $('admin').close();
   $('btnJudge').hidden = !player.judge; $('btnJudge').textContent = player.todo ? `審査（${player.todo}）` : '審査'; $('btnJudge').classList.toggle('todo', player.todo > 0);
@@ -66,6 +65,21 @@ function showBoss() {
 }
 setInterval(() => { if (!document.hidden) readNews(); }, 60000);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) readNews(); });
+
+/* ---------- 新しい版が出たら、ボタンで知らせる ----------
+   ブラウザは古いファイルをしばらく使い続ける。index.html の「?v=番号」を見くらべて、ちがっていたら知らせる */
+const VERSION = /boss\.js\?v=(\w+)/, myVersion = (document.querySelector('script[src*="boss.js"]').src.match(VERSION) || [])[1];
+async function checkVersion() {
+  if (!location.protocol.startsWith('http')) return;
+  try {
+    const r = await fetch(location.pathname, { cache: 'no-cache' }), m = r.ok && (await r.text()).match(VERSION);
+    if (m) document.querySelectorAll('.newVer').forEach(b => { b.hidden = m[1] === myVersion; });
+  } catch (e) {}                                                  // つながらないときは、次の回にまた見る
+}
+document.querySelectorAll('.newVer').forEach(b => b.onclick = () => location.reload());
+setInterval(() => { if (!document.hidden) checkVersion(); }, 600000);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) checkVersion(); });
+checkVersion();
 
 /* ---------- 運営の画面 ---------- */
 const sayB = text => { $('bossMsg').textContent = text; };
