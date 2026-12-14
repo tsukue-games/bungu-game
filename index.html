@@ -8,7 +8,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="文具戦線">
 <title>つくえの文具戦線</title>
-<link rel="stylesheet" href="css/game.css?v=59">
+<link rel="stylesheet" href="css/game.css?v=60">
 </head>
 <body>
 
@@ -16,6 +16,7 @@
 <section id="title" class="screen">
   <div class="parade" id="parade" aria-hidden="true"></div>
   <button class="mailBtn" hidden></button>
+  <button class="replyBtn" hidden></button>
   <button class="newVer" hidden>新しい版があります。押すと新しくなります</button>
   <h1>つくえの<br>文具戦線</h1>
   <p>夜の机に、よごれ軍団がやってきた。<br>文房具たちを呼び出して、ゴミ箱の砦を落とそう。</p>
@@ -50,6 +51,7 @@
   </header>
 
   <button class="mailBtn" hidden></button>
+  <button class="replyBtn" hidden></button>
   <button class="newVer" hidden>新しい版があります。押すと新しくなります</button>
   <div id="tab-stage" class="sheet">
     <div id="chapters"></div>
@@ -116,7 +118,7 @@
   <div class="field">
     <canvas id="view" aria-label="戦場。押した場所にデスクライトが動き、なぞると横に移動します"></canvas>
     <div id="items"></div>
-    <button id="god" hidden title="破壊の神：シール50枚で、画面の中の敵全員に20万ダメージ" aria-label="破壊の神に頼む。シール50枚で、画面の中の敵全員に20万ダメージ"><canvas id="godPic" width="260" height="260"></canvas><b>破壊の神 <kbd>H</kbd></b><span>50シール</span><small id="godLeft"></small></button>
+    <button id="god" hidden><canvas id="godPic" width="260" height="260"></canvas><b><span id="godName"></span> <kbd>H</kbd></b><span id="godCost" class="cost"></span><small id="godLeft"></small></button>
     <p id="godSay" role="status" hidden></p>
     <p id="buffs"></p>
     <p id="tip"></p>
@@ -212,6 +214,8 @@
   <div id="adminPanel" hidden>
     <div id="adminCall" hidden>
       <div class="callHead"><button id="callClose" class="primary">閉じて戦いにもどる</button></div>
+      <h3>この戦いを楽にする</h3>
+      <div class="row cheats"><button id="cheatKill">画面の敵をたおす</button><button id="cheatIdea">お金（ひらめき）をマックス</button><button id="cheatNote">ノートをマックス</button></div>
       <h3>呼ぶ数と場所</h3>
       <div class="row pick" id="callCount"></div>
       <div class="row pick" id="callPlace"></div>
@@ -240,6 +244,7 @@
   <header><h2 id="bossTitle">運営</h2><button id="bossClose" class="primary">閉じる</button></header>
   <p id="bossMsg" role="status"></p>
   <h3>とどいたフィードバック <small id="feedNew"></small></h3>
+  <p class="note">「No.」は送った人の番号です。返信すると、その人の画面に知らせが出ます。</p>
   <div id="feedList"></div>
   <h3>全員にイベントを起こす</h3>
   <p id="worldNow" class="note"></p>
@@ -272,22 +277,24 @@
     <button id="feedGo" class="primary">送る</button>
     <p id="feedMsg" role="status"></p>
   </form>
+  <div id="replyBox" hidden><h3>運営からの返信</h3><div id="replyList"></div></div>
 </dialog>
 <p id="notice" role="status" hidden></p>
 
-<script src="js/data.js?v=59"></script>
-<script src="js/engine.js?v=59"></script>
-<script src="js/versus.js?v=59"></script>
-<script src="js/sprites.js?v=59"></script>
-<script src="js/crowd.js?v=59"></script>
-<script src="js/sound.js?v=59"></script>
-<script src="js/story.js?v=59"></script>
-<script src="js/super.js?v=59"></script>
-<script src="js/main.js?v=59"></script>
-<script src="js/evolve.js?v=59"></script>
-<script src="js/duel.js?v=59"></script>
-<script src="js/boss.js?v=59"></script>
-<script src="js/feedback.js?v=59"></script>
-<script src="js/account.js?v=59"></script>
+<script src="js/data.js?v=60"></script>
+<script src="js/engine.js?v=60"></script>
+<script src="js/versus.js?v=60"></script>
+<script src="js/sprites.js?v=60"></script>
+<script src="js/crowd.js?v=60"></script>
+<script src="js/sound.js?v=60"></script>
+<script src="js/story.js?v=60"></script>
+<script src="js/super.js?v=60"></script>
+<script src="js/rebel.js?v=60"></script>
+<script src="js/main.js?v=60"></script>
+<script src="js/evolve.js?v=60"></script>
+<script src="js/duel.js?v=60"></script>
+<script src="js/boss.js?v=60"></script>
+<script src="js/feedback.js?v=60"></script>
+<script src="js/account.js?v=60"></script>
 </body>
 </html>
