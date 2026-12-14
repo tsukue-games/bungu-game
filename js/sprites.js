@@ -484,6 +484,21 @@ const DRAW = {
     poly(g, [[-84, -62 + a], [-72, -74 + a], [-64, -60 + a], [-74, -50 + a]], '#625c74'); poly(g, [[70, -88 - a], [82, -96 - a], [88, -82 - a], [76, -76 - a]], '#4a4558'); poly(g, [[-66, -108 - a], [-56, -114 - a], [-52, -102 - a]], '#4a4558');
   },
 
+  /* ---------- 伝説レア ---------- */
+  randcut(g, f) {                                      // ランドセルの横から光る刃を広げた、はちまきの戦士
+    const a = f ? 5 : -5;
+    for (const d of [-1, 1]) {                         // 左右に3枚ずつの刃
+      for (const [x, y, n] of [[92, -112, 0], [100, -72, 1], [86, -34, 2]]) { poly(g, [[d * 30, -70 + n * 14], [d * (x - 26), y - 12 + a], [d * x, y - 4 + a], [d * 32, -52 + n * 14]], n % 2 ? '#dff6ff' : '#bfe9ff'); line(g, [[d * 32, -52 + n * 14], [d * x, y - 4 + a]], '#4aa3e0', 3); }
+      line(g, [[d * 26, -60], [d * 48, -70]], '#f4c542', 7);
+    }
+    legs(g, f, -8, 16);
+    box(g, -36, -70, 72, 62, 9, '#7a1420'); box(g, -36, -92, 72, 60, 16, '#d8263a'); box(g, -36, -92, 18, 60, 14, '#f0505e');
+    line(g, [[-27, -38], [27, -38]], '#ffc9c9', 2.5); box(g, -9, -42, 18, 18, 4, '#f4c542'); dot(g, 0, -33, 4, '#8a5a10');
+    box(g, -38, -84, 76, 9, 2, '#fffdf6'); dot(g, 0, -80, 5, '#d8263a'); line(g, [[-36, -80], [-58, -94 + a], [-74, -86 + a]], '#fffdf6', 6); line(g, [[-36, -78], [-56, -76 - a]], '#fffdf6', 5);
+    face(g, 1, -60, 11, 'angry', 1);
+    poly(g, [[-10, -92], [10, -92], [5, -134], [-5, -122]], '#dff6ff'); line(g, [[-10, -92], [-5, -122], [5, -134]], '#4aa3e0', 3); for (const y of [-102, -112]) line(g, [[-7, y + 3], [7, y - 3]], '#7fb6d9', 2);
+  },
+
   /* ---------- イベント ---------- */
   sakura(g, f) {
     const a = f ? 0.15 : 0; legs(g, f, -10, 11);
@@ -778,6 +793,14 @@ const DRAW = {
     for (const d of [-1, 1]) { line(g, [[d * 54, -92], [d * 82, -70 + a * d], [d * 88, -44 + a * d]], '#8d7fc2', 13); box(g, d * 88 - 14, -44 + a * d, 28, 22, 3, '#fffdf6'); }
     line(g, [[-30, -74], [-10, -54]], '#d8342c', 7); line(g, [[-10, -74], [-30, -54]], '#d8342c', 7); g.strokeStyle = '#d8342c'; g.lineWidth = 6; g.beginPath(); g.arc(24, -64, 11, 0, 5); g.stroke();
   },
+  mazekoze(g, f) {                                     // いろいろなよごれが、うずまいてまざった魔神
+    const a = f ? 5 : -5;
+    g.fillStyle = '#2c1838'; g.beginPath(); g.moveTo(-76, 0); g.bezierCurveTo(-96, -50, -84, -120 + a, -44, -134); g.bezierCurveTo(-18, -164 - a, 26, -160 + a, 46, -134); g.bezierCurveTo(88, -116, 94, -48, 76, 0); g.closePath(); g.fill();
+    for (const [x, y, r, c] of [[-48, -40, 24, '#4a3a8c'], [44, -34, 27, '#b8502b'], [0, -26, 25, '#94752a'], [-40, -92, 22, '#b8487f'], [42, -92, 22, '#3f5f7d'], [2, -124, 20, '#8d8a94']]) { g.strokeStyle = c; g.lineWidth = 9; g.lineCap = 'round'; g.beginPath(); for (let i = 0; i <= 26; i++) { const t = i / 26 * 9 + (f ? 0.4 : 0), q = r * i / 26; g[i ? 'lineTo' : 'moveTo'](x + Math.cos(t) * q, y + Math.sin(t) * q); } g.stroke(); }
+    for (const d of [-1, 1]) { g.beginPath(); g.moveTo(d * 24, -138); g.quadraticCurveTo(d * 44, -176, d * 74, -178 + a); g.quadraticCurveTo(d * 66, -146, d * 44, -126); g.fillStyle = '#f1e3b4'; g.fill(); line(g, [[d * 72, -72], [d * 94, -92 - a * d], [d * 98, -62 - a * d]], '#2c1838', 15); for (const p of [-8, 0, 8]) line(g, [[d * 98 + p, -60 - a * d], [d * 100 + p * 1.5, -46 - a * d]], '#f1e3b4', 5); }
+    for (const x of [-24, 22]) { poly(g, [[x - 17, -92], [x + 17, -86], [x + 12, -68], [x - 14, -70]], '#ffe07a'); dot(g, x, -78, 6, '#b3261e'); } line(g, [[-46, -104], [-12, -92]], '#14081c', 7); line(g, [[44, -104], [12, -92]], '#14081c', 7);
+    poly(g, [[-36, -56], [36, -56], [24, -30], [-24, -30]], '#14081c'); for (const x of [-27, -9, 9, 27]) poly(g, [[x - 8, -56], [x + 8, -56], [x, -43]], '#fff'); for (const x of [-14, 4]) poly(g, [[x - 2, -30], [x + 12, -30], [x + 5, -41]], '#fff');
+  },
   /* 先生。f=0 は正面（こちらを見ている）、f=1 は後ろ姿（黒板に書いている） */
   teacher(g, f) {
     line(g, [[-12, -50], [-12, -4]], '#4a3b3b', 13); line(g, [[12, -50], [12, -4]], '#4a3b3b', 13); line(g, [[-20, -2], [-10, -2]], INK, 7); line(g, [[10, -2], [20, -2]], INK, 7);
@@ -946,7 +969,7 @@ const EVO = {
   projector: [0, -68, 'crown'], safe: [0, -102, 'crown'], clock: [0, -88, 'crown'], lampking: [14, -110, 'crown'], trophy: [0, -110, 'star'],
   firstaid: [0, -84, 'star'], musicbox: [4, -108, 'crown'], typewriter: [-4, -104, 'star'], robot: [0, -106, 'crown'], telescope: [-4, -82, 'crown'],
   piggy: [22, -76, 'crown'], dictionary: [0, -108, 'crown'], rocket: [12, -80, 'star'], kaleid: [0, -82, 'star'], keysnake: [36, -100, 'crown'],
-  yotobari: [0, -138, 'star'], yukishiro: [0, -126, 'crown'], hoshiochi: [0, -122, 'crown'],
+  yotobari: [0, -138, 'star'], yukishiro: [0, -126, 'crown'], hoshiochi: [0, -122, 'crown'], randcut: [0, -128, 'star'],
   sakura: [0, -100, 'crown'], kabuto: [0, -100, 'star'], uchiwa: [0, -108, 'crown'], shiori: [0, -108, 'crown'], pumpkin: [-4, -84, 'crown'],
   tree: [0, -110, 'crown'], daruma: [0, -88, 'crown'], choco: [0, -94, 'crown']
 };
@@ -1044,7 +1067,7 @@ function drawIcon(canvas, name, evo) {
   g.clearRect(0, 0, canvas.width, canvas.height);
   const wide = { bombpen: 21, cleaner: 13, laser: 4, binder: 4, inkship: 4, projector: 16, lampking: 18, robot: 8, telescope: 4, cutter: 8, keysnake: 4, yotobari: 2, yukishiro: 12, hoshiochi: 1, tree: 0.1 }[name] || 0;      // 横長のキャラは、中心をずらして少し小さく
   const unit = UNITS.find(u => u.id === name);
-  const tall = name.startsWith('it_') ? 104 : ENEMIES[name] && ENEMIES[name].boss ? 178 : unit && unit.drawer === 6 ? 180 : wide || unit && unit.drawer === 4 ? 158 : 140;
+  const tall = name.startsWith('it_') ? 104 : ENEMIES[name] && ENEMIES[name].boss ? 178 : unit && unit.drawer >= 6 ? 180 : wide || unit && unit.drawer === 4 ? 158 : 140;
   const p = sprite(name, 0, evo), low = name.startsWith('it_') ? 0.8 : evo === 2 ? 0.9 : 0.94;
   // 大きな絵は、わくに収まるまで縮める
   const s = Math.min(canvas.height / tall, canvas.width * 0.98 / p.w, canvas.height * low * 0.98 / -p.y);

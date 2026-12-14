@@ -182,7 +182,11 @@ class Battle {
     }
     if (!this.halfDone && this.enemyHp <= this.enemyMax / 2) {
       this.halfDone = true;
-      this.stage.onHalf.forEach((e, i) => this.addFighter(ENEMIES[e], -1, this.baseR - 25 - i * 14, this.foeMag));
+      this.stage.onHalf.forEach((e, i) => {
+        this.addFighter(ENEMIES[e], -1, this.baseR - 25 - i * 14, this.foeMag);
+        const king = ENEMIES[e].boss && this.stage.king, f = this.fighters[this.fighters.length - 1];
+        if (king) { f.maxHp *= king.hp; f.hp = f.maxHp; f.atk *= king.atk; f.last = !king.tough; }   // 章の最後のボス
+      });
       // 登場の衝撃で味方を押し返す
       for (const f of this.fighters) if (f.side === 1 && f.x > this.baseR - 320) this.knock(f);
       this.events.push({ type: 'alarm', boss: this.stage.onHalf.some(e => ENEMIES[e].boss) });
@@ -322,8 +326,9 @@ class Battle {
       bonus = bonus || good; guard = guard || safe;
       if (d.coin) o.coin = Math.max(o.coin, d.coin);
       const sp = d.special && o.def.type && o.def.type.includes(d.special.type) ? d.special : null;
-      const dealt = power * (good ? RULES.typeBonus : 1) * (safe ? RULES.guardRate : 1) * (o.def.boss && d.bossKill || 1) *
+      let dealt = power * (good ? RULES.typeBonus : 1) * (safe ? RULES.guardRate : 1) * (o.def.boss && d.bossKill || 1) *
         (sp && sp.kind === 'mega' ? sp.value : 1) * (o.crack > 0 ? 1.5 : 1);
+      if (d.lastCut && o.last) dealt = Math.max(dealt, o.maxHp / d.lastCut * 1.0001);   // 最後のボスを、決まった回数で倒す
       this.damage(o, dealt);
       if (sp) this.useSpecial(f, o, sp);
       // はね返す力を持つ味方が、決まった属性の敵に攻撃されたとき
@@ -417,8 +422,8 @@ function autoPlay(b, seat, team, side) {
 function openDrawer(owned, levels, rnd, opt) {
   const { rate = GACHAS[0].rate, least = 1, limited = [], pick } = opt || {};
   let roll = rnd() * 100, rank = Math.min(...Object.keys(rate));
-  for (const r of [6, 4, 3, 2]) if (rate[r]) { if (roll < rate[r]) { rank = r; break; } roll -= rate[r]; }
-  rank = Math.max(rank, least);
+  for (const r of [7, 6, 4, 3, 2]) if (rate[r]) { if (roll < rate[r]) { rank = r; break; } roll -= rate[r]; }
+  rank = least === 6 ? 6 : Math.max(rank, least);       // 限定確定のときは、選んだ限定キャラだけ
   const ok = u => (levels[u.id] || 1) < RULES.maxLevel || !owned.includes(u.id);
   const pool = r => UNITS.filter(u => (r === 1 ? !u.drawer && !u.event && owned.includes(u.id) : u.drawer === r) && (r !== 6 || limited.includes(u.id)) && ok(u));
   // その種類がぜんぶ最大Lvなら、近い上の種類、次に下の種類から出す

@@ -14,7 +14,7 @@ const CLOUD = 'https://bungu-save.tsukue-games.workers.dev';                    
 const onWeb = location.protocol === 'https:', useCloud = onWeb && !!CLOUD;
 const PLAYERS_KEY = 'bungu-sensen-players', NOW_KEY = 'bungu-sensen-now', CLAIM_KEY = 'bungu-sensen-v2-owner';
 const PASS_MIN = 4, PASS_MAX = 20;
-const player = { id: null, token: '', no: 0, boss: false, mode: 'local', rev: 0, dirty: false, busy: false, again: false, kicked: '' };
+const player = { id: null, token: '', no: 0, boss: false, judge: false, todo: 0, mode: 'local', rev: 0, dirty: false, busy: false, again: false, kicked: '' };
 const playerKey = id => 'bungu-sensen-p-' + id;
 const drop = key => { try { localStorage.removeItem(key); } catch (e) { /* 使えない環境 */ } };
 const tidyPass = text => text.normalize('NFKC').trim();
@@ -75,18 +75,19 @@ function enterAs(a) {
   const kept = a.mode !== 'local' && readSave(playerKey(a.id)), use = kept && kept.dirty && kept.rev === a.rev;
   Object.assign(player, { id: a.id, token: a.token || '', mode: a.mode, rev: a.rev || 0, dirty: false, again: false, kicked: '' });
   save = cleanSave(use ? kept.data : a.data);
+  if (a.mode === 'local') dropAdmin();                   // 運営を確かめられないので、管理者モードは使えない
   tidySave();
   if (kept && !use) drop(playerKey(a.id));
   try { sessionStorage.setItem(NOW_KEY, JSON.stringify({ id: a.id, token: player.token, mode: a.mode })); } catch (e) { /* 開き直すと、もう一度パスワードがいるだけ */ }
   store(); labelStart(); readNews();
 }
 function forget() {
-  Object.assign(player, { id: null, token: '', no: 0, boss: false, rev: 0, dirty: false, again: false, kicked: '' });
+  Object.assign(player, { id: null, token: '', no: 0, boss: false, judge: false, todo: 0, rev: 0, dirty: false, again: false, kicked: '' });
   try { sessionStorage.removeItem(NOW_KEY); } catch (e) { /* なくてもよい */ }
   save = newSave(); tidySave();
   isAdmin = false; pickedEvent = null; gachaNo = 0; lobby.picks = [null, null];
   $('pulled').replaceChildren();
-  if ($('boss').open) $('boss').close();
+  for (const id of ['boss', 'judge']) if ($(id).open) $(id).close();
   labelStart(); showBoss();
 }
 async function leavePlayer() {
@@ -160,6 +161,7 @@ function openEnter(make, message) {
 $('enterForm').onsubmit = async e => {
   e.preventDefault();
   if ($('enterGo').disabled) return;
+  Sound.start();                                         // 確かめ終わるのを待ってからでは、スマホで音が鳴らない
   const pass = tidyPass($('enterPass').value), size = [...pass].length, say = t => { $('enterMsg').textContent = t; };
   if (size < PASS_MIN || size > PASS_MAX) return say(ENTER_ERROR.rule);
   if (making && pass === RULES.adminPass) return say('管理者モードと同じパスワードは使えません。');

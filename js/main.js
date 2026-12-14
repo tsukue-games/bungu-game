@@ -9,6 +9,8 @@ const unitMap = new Map(UNITS.map(u => [u.id, u])), unitOf = id => unitMap.get(i
 /* ---------- セーブデータ（ブラウザの localStorage に保存） ---------- */
 const SAVE_KEY = 'bungu-sensen-v2', OLD_KEY = 'bungu-sensen-v1';
 const newSave = () => ({ cleared: 0, stickers: 0, levels: {}, owned: [], team: [], pulls: 0, foe: 1, allEvents: false, gachaEvent: '',
+  sup: 0,                                              // 超スーパー激ムズコースの進み
+  wait: 0, proof: null,                                // 審査を待っているステージと、その戦いの記録（judge.js）
   giftNo: 0,                                           // 最後に受け取った贈り物の番号（boss.js）
   story: 0, medals: 0, gold: 0, third: [],             // 授業中ストーリーの進み・進化メダル・第三形態の文具
   up: Object.fromEntries(Object.keys(UPGRADES).map(k => [k, 0])),
@@ -25,6 +27,8 @@ function cleanSave(raw) {
   s.stickers = num(raw.stickers, 9999999);
   s.pulls = num(raw.pulls, 9999999);
   s.giftNo = num(raw.giftNo, 1e12);
+  s.sup = num(raw.sup, SUPER.length);
+  if (raw.wait === s.cleared + 1 && needsCheck(s.cleared)) { s.wait = raw.wait; s.proof = cleanProof(raw.proof); }
   for (const u of UNITS) { const lv = num((raw.levels || {})[u.id], RULES.maxLevel); if (lv > 1) s.levels[u.id] = lv; }
   s.owned = ids(raw.owned); s.team = ids(raw.team);
   s.story = num(raw.story, STORY.length); s.medals = num(raw.medals, 99999); s.gold = num(raw.gold, 99999);
@@ -69,7 +73,7 @@ function show(name) {
 function labelStart() {
   $('btnStart').textContent = !player.id ? 'パスワードで入る' : save.cleared || save.pulls || save.stickers ? 'つづきから' : 'はじめる';
   $('btnNew').hidden = !!player.id;
-  for (const id of ['btnLeave', 'titleSave', 'titleAdmin']) $(id).hidden = !player.id;
+  for (const id of ['btnLeave', 'titleSave']) $(id).hidden = !player.id;
 }
 let picked = 0, tab = 'stage';
 function openTab(name) {
@@ -107,6 +111,7 @@ const affinityHtml = (u, only) => [u.strong.length && 'とくい ' + typeTag(u.s
 const specialHtml = u => !u.special ? '' : `<div class="sp">★ <b>${u.special.name}</b>　${typeTag([u.special.type])} だけに効く<br>${SPECIAL_TEXT[u.special.kind](u.special.value)}</div>`;
 const rankOf = u => u.event ? 5 : u.drawer || 1;
 const isLimited = u => u.drawer === 6;
+const isStar = u => u.drawer >= 6;                     // 限定と伝説レア。登場の演出や光り方が、とくべつ
 /* いま開かれているガチャのイベント（全員イベント、管理者モードで選んだもの、日付の順に優先） */
 const gachaEventNow = () => worldGacha() || GACHA_EVENTS.find(e => e.id === save.gachaEvent) || gachaEventOn(new Date());
 /* いまガチャに出る限定キャラ（管理者モードの「全イベント」か、限定まつりで全員） */
@@ -119,10 +124,11 @@ function renderPrep() {
 }
 
 /* ---------- ステージの地図 ---------- */
-/* 冒険は2つ。進み具合は別々に記録する（key は save の中の名前、per は1章のステージ数） */
+/* 冒険は3つ。進み具合は別々に記録する（key は save の中の名前、per は1章のステージ数） */
 const ROUTES = {
   main:  { name: '図かんの旅', key: 'cleared', stages: STAGES, chapters: CHAPTERS, per: 5, nodes: [[10, 68], [30, 44], [50, 70], [69, 44], [88, 60]] },
-  story: { name: '授業中ストーリー', key: 'story', stages: STORY, chapters: STORY_CHAPTERS, per: 3, nodes: [[17, 66], [50, 42], [83, 62]] }
+  story: { name: '授業中ストーリー', key: 'story', stages: STORY, chapters: STORY_CHAPTERS, per: 3, nodes: [[17, 66], [50, 42], [83, 62]] },
+  super: { name: '超スーパー激ムズコース', key: 'sup', stages: SUPER, chapters: SUPER_CHAPTERS, per: 7, nodes: [[8, 70], [22, 42], [36, 70], [50, 42], [64, 70], [78, 42], [92, 66]] }
 };
 let route = 'main';                                    // 地図に出している冒険
 let chapterNo = 0;                                     // 地図に出している章
@@ -131,7 +137,7 @@ function goFront() { const R = ROUTES[route]; picked = Math.min(save[R.key], R.s
 function routeTabs() {
   const box = el('div', 'routes');
   for (const k in ROUTES) {
-    const R = ROUTES[k], b = button(`<strong>${R.name}</strong><small>${save[R.key]} / ${R.stages.length} クリア${k === 'story' ? '・進化メダルがもらえる' : ''}</small>`, () => { route = k; goFront(); renderStages(); }, k);
+    const R = ROUTES[k], b = button(`<strong>${R.name}</strong><small>${save[R.key]} / ${R.stages.length} クリア${k === 'story' ? '・進化メダルがもらえる' : k === 'super' ? `・1回だけ挑戦できる・シール${SUPER[Math.min(save.sup, SUPER.length - 1)].reward}枚` : ''}</small>`, () => { route = k; goFront(); renderStages(); }, k);
     b.setAttribute('aria-pressed', k === route);
     box.append(b);
   }
@@ -145,40 +151,43 @@ function sortie(i, from) {
   else startBattle(i, null, from);
 }
 function renderStages() {
-  const R = ROUTES[route], { stages, chapters, per, nodes } = R, cleared = save[R.key], story = route === 'story';
-  const tabs = el('div', 'chapterTabs' + (story ? ' six' : ''));
+  const R = ROUTES[route], { stages, chapters, per, nodes } = R, cleared = save[R.key], story = route === 'story', sup = route === 'super';
+  const tabs = el('div', 'chapterTabs' + (story ? ' six' : '')); tabs.hidden = sup;
   chapters.forEach((c, i) => {
     const b = button(`${c.name.replace('　', '<br>')}`, () => { chapterNo = i; pickedEvent = null; if (i * per <= cleared) picked = Math.min(cleared, i * per + per - 1); renderStages(); });
     b.style.setProperty('--c', c.color); b.setAttribute('aria-pressed', i === chapterNo);
     if (i * per > cleared) b.classList.add('shut');
     tabs.append(b);
   });
-  const lead = story ? [el('p', 'storyLead', `授業中も、机の上では戦いが始まっている。先生に見つからないように進もう！<br>${medalHtml()}`)] : openEvents().map(eventBanner);
+  const lead = story ? [el('p', 'storyLead', `授業中も、机の上では戦いが始まっている。先生に見つからないように進もう！<br>${medalHtml()}`)] : sup ? [el('p', 'superLead', '<b>いちばん強い文具をそろえた人だけが挑める、7つのコース。</b><br>審査はなし。クリアしたコースは、もう一度できない。「特攻！ランドセルカッター！」の「最後のボスを5発」も、ここのボスには効かない。')] : openEvents().map(eventBanner);
   $('chapters').replaceChildren(routeTabs(), ...worldBanner(), ...lead, tabs, ...chapters.map((c, ci) => {
     if (ci !== chapterNo) return '';
     const box = el('div', 'chapter' + (ci * per > cleared ? ' shut' : ''),
       `<svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><polyline points="${nodes.map(n => n.join()).join(' ')}" fill="none" stroke="rgba(255,255,255,.7)" stroke-width="3" stroke-dasharray="7 7" vector-effect="non-scaling-stroke"/></svg><h3>${c.name}</h3>`);
     box.style.background = c.color;
-    if (ci * per > cleared) box.append(el('p', 'shutNote', `ステージ${ci * per}をクリアすると開きます`));
+    if (ci * per > cleared) box.append(el('p', 'shutNote', !story && save.wait === ci * per ? 'いま審査中。合格すると開きます' : `ステージ${ci * per}をクリア${story ? '' : 'して、審査に合格'}すると開きます`));
     nodes.forEach(([x, y], i) => {
       const n = ci * per + i, b = button(n + 1, () => { picked = n; pickedEvent = null; renderStages(); });
-      b.disabled = n > cleared;
+      b.disabled = n > cleared || sup && n < cleared;
       b.style.left = x + '%'; b.style.top = y + '%';
       if (n < cleared) b.classList.add('done');
+      if (!story && !sup && save.wait === n + 1) b.classList.add('checking');
       if (i === per - 1) b.classList.add('boss');
       b.setAttribute('aria-pressed', n === picked && !pickedEvent);
-      b.setAttribute('aria-label', `ステージ${n + 1}${b.disabled ? '（まだ行けません）' : ' ' + stages[n].name}`);
+      b.setAttribute('aria-label', `ステージ${n + 1}${n < cleared && sup ? '（クリア済み）' : b.disabled ? '（まだ行けません）' : ' ' + stages[n].name}`);
       box.append(b);
     });
     return box;
   }));
   if (pickedEvent) return renderEvent(pickedEvent);
+  if (sup && cleared >= stages.length) return $('stageInfo').replaceChildren(el('h2', '', '7コースすべてクリア！'), el('p', '', 'おめでとう！ もう、この机によごれはいない。'));
   const s = stages[picked], done = picked < cleared, foes = foesBox(s), m = story && medalFor(picked);
   $('stageInfo').replaceChildren(
     el('h2', '', `${picked + 1}. ${s.name}`),
     el('p', '', s.tip),
     el('p', 'note', `ごほうび：シール${stickerFor(picked, route)}枚${m ? `、はなまるメダル${m.medal}枚${m.gold ? `、金のメダル${m.gold}枚` : ''}${m.maybe ? `、金のメダル${m.maybe}枚（${percent(RULES.goldAgain)}の確率）` : ''}` : ''}${done ? '（クリア済み）' : ''}`),
     ...(save.foe > 1 ? [el('p', 'foeNote', `敵の強さ：${foeName()}（${save.foe}倍）　シールも${save.foe}倍`)] : []),
+    ...(route === 'main' ? checkNote(picked) : []),
     foes, button('出撃', () => sortie(picked, route), 'primary'), ...(story ? [button('お話を読む', () => openTalk(s.talk, () => {})), ...(cleared >= STORY.length ? [button('エンディングを見る', () => openTalk(STORY_END, () => {}))] : [])] : []), teamBox(s));
 }
 function foesBox(s) {
@@ -243,7 +252,7 @@ function teamBox(s) {
   box.append(el('h3', '', '出撃メンバーの属性'), el('p', 'note', 'ここに出ない属性はうすく表示。★は専用効果'), ...memberRows(s), button('属性表を見る', openTypes));
   return box;
 }
-const stickerFor = (i, from) => Math.ceil(ROUTES[from].stages[i].reward / (i < save[ROUTES[from].key] ? 3 : 1)) * save.foe * stickerBonus();
+const stickerFor = (i, from) => from === 'super' ? SUPER[i].reward : Math.ceil(ROUTES[from].stages[i].reward / (i < save[ROUTES[from].key] ? 3 : 1)) * save.foe * stickerBonus();
 
 /* ---------- 属性表 ---------- */
 let pausedForTypes = false;
@@ -289,6 +298,7 @@ function abilityText(u) {
   if (u.heal) a.push('味方を回復');
   if (u.revive) a.push('一度だけ復活');
   if (u.bossKill) a.push(`ボスに${u.bossKill}倍`);
+  if (u.lastCut) a.push(`最後のボスを${u.lastCut}発で倒す`);
   return a.join('・');
 }
 function toggleTeam(id) {
@@ -312,7 +322,7 @@ function renderTeam() {
     if (t) b.style.setProperty('--c', TYPES[t].color);
     return b;
   }));
-  $('rankFilter').replaceChildren(...[0, 4, 3, 2, 6, 5, 1].map(r => {
+  $('rankFilter').replaceChildren(...[0, 7, 4, 3, 2, 6, 5, 1].map(r => {
     const all = UNITS.filter(u => !r || rankOf(u) === r), b = button(`${r ? RANK[r] : 'ぜんぶ'} <small>${all.filter(u => save.owned.includes(u.id)).length}/${all.length}</small>`, () => { rankPick = r; listMax = 60; renderTeam(); });
     b.setAttribute('aria-pressed', rankPick === r);
     return b;
@@ -322,7 +332,7 @@ function renderTeam() {
 }
 /* 文具ずかん。数が多いので60体ずつ見せる */
 function renderUnitList() {
-  const order = [6, 5, 4, 3, 2, 1], word = findText.normalize('NFKC').trim(), has = u => save.owned.includes(u.id);
+  const order = [7, 6, 5, 4, 3, 2, 1], word = findText.normalize('NFKC').trim(), has = u => save.owned.includes(u.id);
   const list = UNITS.filter(u => (!rankPick || rankOf(u) === rankPick) && (!ownedOnly || has(u)) && (!typePick || defOf(u).strong.includes(typePick) || defOf(u).guard.includes(typePick)) && (!word || has(u) && nameOf(u).normalize('NFKC').includes(word)))
     .sort((a, b) => order.indexOf(rankOf(a)) - order.indexOf(rankOf(b)) || has(b) - has(a) || levelOf(b.id) - levelOf(a.id));
   const out = []; let r = 0;
@@ -426,7 +436,7 @@ function renderDrawer() {
   $('btnPullS').textContent = `超激レア以上確定（シール${RULES.drawerCostS}枚）`;
   $('btnPullS').disabled = pulling || save.stickers < RULES.drawerCostS;
   $('pullNote').textContent = `10連は、${RANK[G.sure]}以上が1つ必ず出ます。シールはステージのごほうびで集まります（課金はありません）。`;
-  $('rates').innerHTML = [6, 4, 3, 2, 1].filter(r => rate[r]).map(r => `<tr><td><strong>${RANK[r]}</strong></td><td>${rate[r]}%${rate[r] > G.rate[r] ? ' <b class="upMark">アップ中</b>' : ''}</td><td>${r === 1 ? 'ステージで仲間になった文具' : someNames(r === 6 ? limitedNow() : UNITS.filter(u => u.drawer === r))}</td></tr>`).join('');
+  $('rates').innerHTML = [7, 6, 4, 3, 2, 1].filter(r => rate[r]).map(r => `<tr><td><strong>${RANK[r]}</strong></td><td>${Number(rate[r].toFixed(3))}%${r === 7 ? '（10万回に1回）' : ''}${rate[r] > G.rate[r] ? ' <b class="upMark">アップ中</b>' : ''}</td><td>${r === 1 ? 'ステージで仲間になった文具' : someNames(r === 6 ? limitedNow() : UNITS.filter(u => u.drawer === r))}</td></tr>`).join('');
 }
 /* 今月の限定キャラの紹介 */
 function limitedCard(u) {
@@ -512,7 +522,7 @@ function renderSlots() {
 }
 function useSave(data, message) {
   const giftNo = save.giftNo;                          // 前の記録に戻しても、贈り物を二重に受け取らない
-  save = cleanSave(data); save.giftNo = giftNo;
+  save = cleanSave(data); save.giftNo = giftNo; if (!player.boss) dropAdmin();
   tidySave(); store(); openTab('stage'); labelStart(); renderSlots(); sayS(message);
 }
 $('saveOut').onclick = () => {
@@ -537,11 +547,18 @@ $('saveClose').onclick = () => $('saves').close();
 document.querySelectorAll('.saveBtn').forEach(b => b.onclick = openSaves);
 
 /* ---------- 管理者モード ----------
-   テスト用の近道。パスワードは data.js の adminPass。
-   ファイルを開けば誰でも読めるので、本当の秘密を守る仕組みではない。 */
+   テスト用の近道。運営のアカウント（player.boss）だけが開ける。だれが運営かは、
+   記録を預かる側が決める。そのうえで、data.js の adminPass も聞く。 */
 let isAdmin = false, pausedForAdmin = false;
+/* 運営でない人の記録に残っている、管理者モードの設定をふつうに戻す */
+function dropAdmin() {
+  isAdmin = false;
+  if (save.foe === 1 && !save.allEvents && !save.gachaEvent) return false;
+  save.foe = 1; save.allEvents = false; save.gachaEvent = '';
+  return true;
+}
 function openAdmin() {
-  if (battle && battle.result) return;
+  if (!player.boss || battle && battle.result) return;
   // 戦闘中に開いたときは、閉じるまで時間を止めて「敵を呼ぶ」画面を出す
   if (battle && !$('admin').open && !paused) { pausedForAdmin = true; togglePause(); }
   $('adminLock').hidden = isAdmin; $('adminPanel').hidden = !isAdmin;
@@ -555,7 +572,7 @@ function openAdmin() {
 $('adminLock').onsubmit = e => {
   e.preventDefault();
   // 全角の「４４４４」も受け付ける
-  if ($('adminPass').value.normalize('NFKC').trim() === RULES.adminPass) { isAdmin = true; Sound.start(); Sound.play('note'); openAdmin(); }
+  if (player.boss && $('adminPass').value.normalize('NFKC').trim() === RULES.adminPass) { isAdmin = true; Sound.start(); Sound.play('note'); openAdmin(); }
   else { $('adminMsg').textContent = 'パスワードが違います。'; $('adminPass').select(); }
 };
 $('admin').addEventListener('close', () => { if (pausedForAdmin && battle && paused) togglePause(); pausedForAdmin = false; });
@@ -588,7 +605,7 @@ function callFoe(e) {
   $('adminMsg').textContent = n ? `「${e.name}」を${n}体呼びました。閉じると動き出します。` : 'いまは呼べません。';
 }
 function adminDo(message, work) {
-  if (!isAdmin) return;
+  if (!isAdmin || !player.boss) return;
   work(); tidySave(); store(); goFront(); renderPrep();
   markFoe(); Sound.play('note');
   $('adminMsg').textContent = message + '（シール ' + save.stickers + '枚）';
@@ -611,7 +628,7 @@ $('adminItems').onclick = () => adminDo('アイテムを10個ずつもらいま�
 $('adminEvents').onclick = () => adminDo(save.allEvents ? 'イベントと限定ガチャを、今月のものだけに戻しました' : '全イベントと全限定ガチャを開きました', () => { save.allEvents = !save.allEvents; pickedEvent = null; });
 $('adminUps').onclick = () => adminDo('設備をすべて最大レベルにしました', () => { for (const k in UPGRADES) save.up[k] = RULES.maxUpgrade; });
 document.querySelectorAll('[data-gift]').forEach(b => b.onclick = () => adminDo('シールを' + b.dataset.gift + '枚もらいました', () => { save.stickers += Number(b.dataset.gift); }));
-$('adminStages').onclick = () => adminDo('全ステージを開きました（授業中ストーリーも）', () => { save.cleared = STAGES.length; save.story = STORY.length; });
+$('adminStages').onclick = () => adminDo('全ステージを開きました（授業中ストーリーも）', () => { save.cleared = STAGES.length; save.story = STORY.length; save.wait = 0; save.proof = null; });
 $('adminUnits').onclick = () => adminDo('全文具が仲間になりました', () => UNITS.forEach(u => { if (!save.owned.includes(u.id)) joinUnit(u.id); }));
 $('adminLevels').onclick = () => adminDo('仲間の文具を最大レベルにしました', () => save.owned.forEach(id => { save.levels[id] = RULES.maxLevel; }));
 $('adminMedals').onclick = () => adminDo('はなまるメダル50枚と、金のメダル10枚をもらいました', () => { save.medals = Math.min(99999, save.medals + 50); save.gold = Math.min(99999, save.gold + 10); });
@@ -633,7 +650,7 @@ function startBattle(i, event, from) {
   stageNo = i; eventNow = event || null; playing = from || 'main';
   const stage = eventNow ? eventStage(eventNow.ev, eventNow.lv) : ROUTES[playing].stages[i];
   show('battle');
-  battle = new Battle(stage, save.levels, eventNow ? EVENT_LEVELS[eventNow.lv].hpStage : playing === 'story' ? i * 2.5 : i, { up: save.up, foe: save.foe, team: save.team.map(unitOf), third: save.third });
+  battle = new Battle(stage, save.levels, eventNow ? EVENT_LEVELS[eventNow.lv].hpStage : playing === 'story' ? i * 2.5 : playing === 'super' ? STAGES.length : i, { up: save.up, foe: save.foe, team: save.team.map(unitOf), third: save.third });
   $('foeLabel').textContent = save.foe > 1 ? `ゴミ箱の砦（敵${save.foe}倍）` : 'ゴミ箱の砦';
   paused = false; effects = []; shake = 0; bossOn = false; stock = 0;
   camX = 0; setFollow(true);
@@ -641,7 +658,7 @@ function startBattle(i, event, from) {
   $('btnPause').disabled = $('btnAdmin').disabled = false;
   Sound.start(); Sound.playSong('battle');
   cards = save.team.map((id, k) => {
-    const u = unitOf(id), d = defOf(u), b = button('', () => battle && !paused && battle.summon(u), 'card' + (isLimited(u) ? ' lim' : ''));
+    const u = unitOf(id), d = defOf(u), b = button('', () => battle && !paused && battle.summon(u), 'card' + (isStar(u) ? ' lim' : ''));
     b.title = u.note;
     b.append(icon(id, formOf(id)));
     b.insertAdjacentHTML('beforeend', `<span>${isLimited(u) ? nameOf(u).split(' ')[1] : nameOf(u)}</span><div class="cardAff">${cardTags(d.strong, 'とくい')}${cardTags(d.guard, 'ガード', 'hollow')}</div><strong>${u.cost}</strong><kbd>${k + 1}</kbd><div class="cool"></div>`);
@@ -672,7 +689,7 @@ function useItem(id) {
   // 自動そうさは、一度使えばその戦いのあいだ何度でも入れたり切ったりできる
   if (id === 'computer' && battle && !paused && battle.robot) { battle.robot.on = !battle.robot.on; Sound.play('note'); return; }
   if (!battle || paused || !(save.items[id] > 0) || !battle.useItem(id)) return;
-  save.items[id]--;
+  save.items[id]--; battle.itemsUsed = (battle.itemsUsed || 0) + 1;
   store();
 }
 
@@ -707,14 +724,22 @@ function endBattle(win) {
   }
   if (eventNow) return endEvent();
   if (playing === 'story') return endStory();
-  const got = stickerFor(stageNo, 'main'), first = stageNo >= save.cleared;
+  if (playing === 'super') return endSuper();
+  if (stageNo >= save.cleared && needsCheck(stageNo) && player.mode !== 'local') return askCheck();   // 章の最後のボスは、審査に出す
+  const text = clearMain(stageNo);
+  const next = stageNo + 1 < STAGES.length ? [['次のステージ', () => startBattle(stageNo + 1)]] : [];
+  popup('きれいになった！', text, [...next, home, ['ガチャへ', () => { show('prep'); openTab('drawer'); }]]);
+}
+/* 図かんの旅のクリアを記録して、ごほうびの説明文を返す */
+function clearMain(i) {
+  const got = stickerFor(i, 'main'), first = i >= save.cleared;
   save.stickers += got;
   let text = `シールを${got}枚もらった！`;
   if (first) {
-    save.cleared = stageNo + 1;
+    save.cleared = i + 1; save.wait = 0; save.proof = null;
     const mate = UNITS.find(u => !u.drawer && u.unlock === save.cleared);
     tidySave();
-    const gift = ITEMS[stageNo % ITEMS.length];
+    const gift = ITEMS[i % ITEMS.length];
     save.items[gift.id] = Math.min(RULES.itemMax, save.items[gift.id] + 1);
     text += `\nアイテム「${gift.name}」を1つ手に入れた！`;
     if (mate) text += `\n「${mate.name}」が仲間になった！`;
@@ -722,8 +747,15 @@ function endBattle(win) {
     else if (save.cleared % 5 === 0) text += `\n${CHAPTERS[save.cleared / 5].name}が開いた！`;
   }
   store();
-  const next = stageNo + 1 < STAGES.length ? [['次のステージ', () => startBattle(stageNo + 1)]] : [];
-  popup('きれいになった！', text, [...next, home, ['ガチャへ', () => { show('prep'); openTab('drawer'); }]]);
+  return text;
+}
+/* 超スーパー激ムズコースのクリア。1コースにつき1回だけ */
+function endSuper() {
+  const i = stageNo, home = ['作戦ノートへ', () => show('prep')];
+  if (i !== save.sup) return popup('クリア！', 'このコースのごほうびは、もう受け取っています。', [home]);
+  save.sup = i + 1; save.stickers += SUPER[i].reward; store();
+  const last = save.sup >= SUPER.length;
+  popup(last ? '7コース完全クリア！！' : `コース${i + 1} クリア！`, `シールを${SUPER[i].reward}枚もらった！\nこのコースは、もう一度できない。${last ? '\nすべての超スーパー激ムズコースを制覇した！' : `\n次のコースのごほうびは、シール${SUPER[i + 1].reward}枚。`}`, [...(last ? [] : [['次のコース', () => startBattle(i + 1, null, 'super')]]), home]);
 }
 
 /* 授業中ストーリーのクリア。シールと進化メダルをもらう */
@@ -964,7 +996,7 @@ function drawAllTags() {
     if (f.x < camX - 60 || f.x > camX + viewW + 60 || seen.some(s => s.id === f.def.id && Math.abs(s.x - f.x) < (f.side === 1 ? 90 : 40))) continue;
     seen.push({ id: f.def.id, x: f.x });
     const tags = f.side === -1 ? f.def.type.map(t => TYPES[t]) : [...allyTags(f.def.strong), ...allyTags(f.def.guard, true)], half = tagWidth(tags) / 2;
-    let y = GROUND - (f.def.boss ? 218 : isLimited(f.def) ? 168 : f.evo === 2 ? 158 : 137);
+    let y = GROUND - (f.def.boss ? 218 : isStar(f.def) ? 168 : f.evo === 2 ? 158 : 137);
     while (placed.some(p => Math.abs(p.x - f.x) < p.half + half + 3 && Math.abs(p.y - y) < 18) && y > 60) y -= 19;
     placed.push({ x: f.x, y, half });
     drawTags(tags, f.x, y);
@@ -983,7 +1015,7 @@ function drawTags(types, x, y) {
   });
 }
 
-const AURA = { yotobari: '#a08bff', yukishiro: '#d8f3ff', hoshiochi: '#ffb347' };
+const AURA = { yotobari: '#a08bff', yukishiro: '#d8f3ff', hoshiochi: '#ffb347', randcut: '#ff5a6a' };
 function drawFighter(f) {
   const lane = (f.id * 7) % 22, y = GROUND + lane - 4, boss = f.def.boss, s = boss ? 1.25 : [1, 1.08, 1.16][f.evo] || 1;
   let x = f.x, rot = 0, bob = 0, frame = 0;
@@ -993,11 +1025,11 @@ function drawFighter(f) {
   else if (f.state === 'walk') { frame = Math.floor(f.age * 6) % 2; rot = Math.sin(f.age * 12) * 0.05; bob = -Math.abs(Math.sin(f.age * 12)) * 4; }
   else if (f.state === 'windup') rot = -f.side * 0.22;
   else if (f.rest > f.def.interval - 0.15) { x += f.side * 14; rot = f.side * 0.24; }
-  if (isLimited(f.def)) {                             // 限定キャラの足もとの光
+  if (isStar(f.def)) {                                // 限定と伝説レアの足もとの光
     const r = 62 + Math.sin(battle.time * 4) * 6; g.strokeStyle = AURA[f.def.id]; g.lineWidth = 5; g.globalAlpha = 0.85;
     g.beginPath(); g.ellipse(f.x, y + 2, r, r * 0.22, 0, 0, 7); g.stroke(); g.globalAlpha = 1;
   }
-  if (f.evo === 2 && !isLimited(f.def)) {             // 第三形態の足もとの光
+  if (f.evo === 2 && !isStar(f.def)) {             // 第三形態の足もとの光
     const r = 44 + Math.sin(battle.time * 5 + f.id) * 4; g.strokeStyle = '#ffd95a'; g.lineWidth = 4; g.globalAlpha = 0.8;
     g.beginPath(); g.ellipse(f.x, y + 2, r, r * 0.24, 0, 0, 7); g.stroke(); g.globalAlpha = 1;
   }
@@ -1068,7 +1100,7 @@ function drawMiniMap(bottom) {
 }
 
 function draw(dt) {
-  const d = view.width / (view.getBoundingClientRect().width || 1), theme = duel ? battle.theme : eventNow ? eventNow.ev.theme : playing === 'story' ? 'class' : CHAPTERS[Math.floor(stageNo / 5)].theme;
+  const d = view.width / (view.getBoundingClientRect().width || 1), theme = duel ? battle.theme : eventNow ? eventNow.ev.theme : playing === 'story' ? 'class' : playing === 'super' ? battle.stage.theme : CHAPTERS[Math.floor(stageNo / 5)].theme;
   let sx = 0, sy = 0;
   if (shake > 0) { shake = Math.max(0, shake - dt * 30); sx = Math.sin(battle.time * 90) * shake; sy = Math.cos(battle.time * 70) * shake * 0.6; }
   const look = cam => g.setTransform(d * scale, 0, 0, d * scale, d * scale * (sx - cam), d * (offY + sy * scale));
@@ -1103,7 +1135,8 @@ function handleEvents() {
     if (e.type === 'hit') {
       const y = GROUND - 42;
       const fx = (unitOf(e.id) || {}).fx;
-      if (fx === 'slash') effects.push({ kind: 'slash', x: e.x, y, t: 0, life: 0.3 });
+      if (fx === 'cutter') effects.push({ kind: 'slash', x: e.x, y, t: 0, life: 0.4 }, { kind: 'slash', x: e.x + 70, y: y - 20, t: 0, life: 0.45 }, { kind: 'slash', x: e.x - 50, y: y - 10, t: 0, life: 0.35 });
+      else if (fx === 'slash') effects.push({ kind: 'slash', x: e.x, y, t: 0, life: 0.3 });
       else if (fx && fx !== 'night' || ['stapler', 'sticky', 'lead', 'fountain'].includes(e.id)) effects.push({ kind: fx === 'beam' ? 'beam' : 'shot', side: e.side, from: e.from, x: e.x, y, t: 0, life: 0.14 });
       effects.push({ kind: 'spark', x: e.x, y, r: e.big || e.crit ? 52 : 26, color: e.side === 1 ? '#fff1a8' : '#ffb09c', t: 0, life: 0.28 });
       if (e.crit) effects.push({ kind: 'text', text: '大当たり！', color: '#d7ee3f', x: e.x, y: GROUND - 120, size: 30, t: 0, life: 0.8 });
@@ -1115,6 +1148,9 @@ function handleEvents() {
       } else if (fx === 'night') {
         effects.push({ kind: 'wave', x: e.x, r: 330, color: '#a08bff', fill: '#1a1533', t: 0, life: 0.9 }, { kind: 'spark', x: e.x, y, r: 150, color: '#c9b8ff', t: 0, life: 0.6 }, { kind: 'text', text: unitOf(e.id).shout + '！', color: '#d3c6ff', x: e.x, y: GROUND - 165, size: 46, t: 0, life: 1 });
         shake = 14; Sound.play('boom');
+      } else if (fx === 'cutter') {
+        effects.push({ kind: 'wave', x: e.x, r: 260, color: '#ff5a6a', fill: '#ffe1a8', t: 0, life: 0.6 }, { kind: 'text', text: unitOf(e.id).shout + '！', color: '#ffd84d', x: e.x, y: GROUND - 165, size: 40, t: 0, life: 0.9 });
+        shake = 14; Sound.play('crit'); Sound.play('boom');
       } else if (fx === 'boom') {
         effects.push({ kind: 'wave', x: e.x, r: 240, t: 0, life: 0.6 }, { kind: 'spark', x: e.x, y, r: 130, color: '#f08a24', t: 0, life: 0.5 }, { kind: 'text', text: unitOf(e.id).shout ? unitOf(e.id).shout + '！' : e.id === 'bombpen' ? 'ドカーン！' : 'ドン！', color: '#ffb35c', x: e.x, y: GROUND - 150, size: 42, t: 0, life: 0.8 });
         shake = 12; Sound.play('boom');
@@ -1160,7 +1196,7 @@ function handleEvents() {
       if (e.boss) { bossOn = true; Sound.playSong('boss'); }
     } else if (duel && ['win', 'lose', 'draw'].includes(e.type)) endDuel(e.type);
     else if (e.type === 'win' || e.type === 'lose') endBattle(e.type === 'win');
-    else if (e.type === 'summon' && isLimited(unitOf(e.id))) {
+    else if (e.type === 'summon' && isStar(unitOf(e.id))) {
       const u = unitOf(e.id), far = e.side === -1;
       effects.push({ kind: 'text', fixed: true, text: (duel ? (far ? $('foeLabel') : $('meLabel')).textContent + '：' + u.name : nameOf(u)) + '、参戦！', color: AURA[u.id], y: 150, size: Math.min(44, viewW / 18), t: 0, life: 2 }, { kind: 'wave', x: far ? b.baseR - 25 : b.baseL + 25, r: 200, color: AURA[u.id], t: 0, life: 0.7 });
       shake = 10; Sound.play('boom');

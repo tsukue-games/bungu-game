@@ -57,12 +57,12 @@ async function loadInfo() {
 
 /* 文具を8つまで選ぶ画面 */
 function pickView() {
-  const L = lobby, who = L.who, list = UNITS.filter(u => L.fair || save.owned.includes(u.id));
+  const L = lobby, who = L.who, list = UNITS.filter(u => L.fair ? u.drawer !== 7 : save.owned.includes(u.id));   // 「公平」では、伝説レアは使えない
   if (!L.picks[who]) { const first = who ? STARTER : save.team; L.picks[who] = first.filter(id => list.some(u => u.id === id)); if (!L.picks[who].length) L.picks[who] = list.slice(0, 3).map(u => u.id); }
   const mine = L.picks[who], name = L.kind === 'local' ? (who ? '右（赤）の人' : '左（青）の人') : 'あなた';
   const grid = el('div', 'pickGrid');
   const chosen = el('div', 'pickGrid chosen'), ranks = el('div', 'levels'), shown = list.filter(u => !L.rank || rankOf(u) === L.rank).sort((a, b) => a.cost - b.cost), max = L.max || 60;
-  for (const r of [0, 4, 3, 2, 6, 5, 1]) { const b = button(r ? RANK[r] : 'ぜんぶ', () => { L.rank = r; L.max = 60; renderDuel(); }); b.setAttribute('aria-pressed', (L.rank || 0) === r); ranks.append(b); }
+  for (const r of [0, 4, 3, 2, 6, 5, 1, ...(L.fair ? [] : [7])]) { const b = button(r ? RANK[r] : 'ぜんぶ', () => { L.rank = r; L.max = 60; renderDuel(); }); b.setAttribute('aria-pressed', (L.rank || 0) === r); ranks.append(b); }
   const card = u => {
     const b = button('', () => {
       const i = mine.indexOf(u.id);
@@ -97,7 +97,7 @@ function donePick() {
 const randomTheme = () => { const t = Object.keys(VERSUS_SKY); return t[Math.floor(Math.random() * t.length)]; };
 /* コンピューターの編成：壁2つ・安い文具2つ・中くらい2つ・切り札2つ */
 function cpuTeam() {
-  const ids = ['eraser', 'notebook'], pick = (n, ok) => { const list = UNITS.filter(u => ok(u) && !ids.includes(u.id)); while (n-- && list.length) ids.push(list.splice(Math.floor(Math.random() * list.length), 1)[0].id); };
+  const ids = ['eraser', 'notebook'], pick = (n, ok) => { const list = UNITS.filter(u => u.drawer !== 7 && ok(u) && !ids.includes(u.id)); while (n-- && list.length) ids.push(list.splice(Math.floor(Math.random() * list.length), 1)[0].id); };
   pick(2, u => u.cost <= 220); pick(2, u => u.cost > 220 && u.cost <= 600); pick(2, u => u.cost > 600 && u.cost <= 1300);
   const mine = Object.values(lobby.teams[0].levels), lv = Math.round(mine.reduce((a, b) => a + b, 0) / mine.length);
   return cleanTeam({ ids, levels: Object.fromEntries(ids.map(id => [id, lv])), third: ids.slice(0, lobby.teams[0].third.length) }, lobby.fair);   // 第三形態の数も、あなたに合わせる
@@ -124,7 +124,7 @@ function startDuel(war, kind) {
 }
 function dealCards(boxId, seat, labels) {
   const list = seat.ids.map((id, i) => {
-    const u = unitOf(id), b = button('', () => battle && !paused && seat.summon(u), 'card' + (isLimited(u) ? ' lim' : ''));
+    const u = unitOf(id), b = button('', () => battle && !paused && seat.summon(u), 'card' + (isStar(u) ? ' lim' : ''));
     b.append(icon(id, seat.third.includes(id) ? 2 : seat.levels[id] >= RULES.evoLevel)); b.title = u.name;
     b.insertAdjacentHTML('beforeend', `<span>${isLimited(u) ? u.name.split(' ')[1] : u.name}</span><strong>${u.cost}</strong><kbd>${labels[i]}</kbd><div class="cool"></div>`);
     return { u, b, cool: b.querySelector('.cool') };

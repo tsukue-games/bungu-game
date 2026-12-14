@@ -53,6 +53,34 @@ function readSong(song) {
 const Sound = {
   ctx: null, muted: false, musicOff: false, song: null, timer: null, step: 0, next: 0,
 
+  /* 指やマウスでさわった「その瞬間」に呼ばれる（下の WAKE）。スマホは、ここで準備しないと音を止めたままにする。
+     電話や別のアプリで音が止められたときも、次にさわったときに元にもどる */
+  wake() {
+    if (this.ctx && this.ctx.state === 'running' && this.opened) return;
+    // iPhone：横のスイッチが消音でも、音楽アプリと同じように鳴らす
+    try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (e) { /* 古い機種 */ }
+    this.start();
+    if (!this.ctx) return;
+    const s = this.ctx.createBufferSource();             // 音のない音を1つ鳴らして、出口を開ける
+    s.buffer = this.ctx.createBuffer(1, 1, 22050); s.connect(this.ctx.destination); s.start(0);
+    this.opened = true;
+    this.hum();
+    if (this.want && !this.timer) this.playSong(this.want);
+  },
+  /* 古い iPhone：無音の「音楽」を流しておくと、消音スイッチの影響を受けない */
+  hum() {
+    const apple = /iP(hone|ad|od)/.test(navigator.userAgent) || /Mac/.test(navigator.userAgent) && navigator.maxTouchPoints > 1;
+    if (!apple || navigator.audioSession) return;
+    if (!this.silent) {
+      const n = 4000, b = new Uint8Array(44 + n).fill(128), v = new DataView(b.buffer), put = (at, text) => [...text].forEach((c, i) => { b[at + i] = c.charCodeAt(0); });
+      put(0, 'RIFF'); v.setUint32(4, 36 + n, true); put(8, 'WAVEfmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true); v.setUint32(24, 8000, true); v.setUint32(28, 8000, true); v.setUint16(32, 1, true); v.setUint16(34, 8, true); put(36, 'data'); v.setUint32(40, n, true);
+      this.silent = new Audio(URL.createObjectURL(new Blob([b], { type: 'audio/wav' })));
+      this.silent.loop = true; this.silent.setAttribute('playsinline', '');
+      document.addEventListener('visibilitychange', () => { if (document.hidden) this.silent.pause(); else this.opened = false; });
+    }
+    const p = this.silent.play(); if (p) p.catch(() => {});
+  },
+
   /* ブラウザの決まりで、最初のクリック後でないと音は鳴らせない */
   start() {
     if (!this.ctx) {
@@ -61,7 +89,7 @@ const Sound = {
       this.ctx = new A();
       this.setup(this.ctx);
     }
-    if (this.ctx.state === 'suspended') this.ctx.resume();
+    if (this.ctx.state !== 'running') { const p = this.ctx.resume(); if (p) p.catch(() => {}); }   // iPhone では 'interrupted' のこともある
   },
   setup(ctx) {
     this.out = ctx.createDynamicsCompressor();        // 音が重なっても割れないようにする
@@ -94,6 +122,7 @@ const Sound = {
   playSong(name) {
     if (this.song === name && this.timer) return;
     this.stopMusic();
+    this.want = name;                                    // まだ音を出せないときは、さわったあとに鳴らす
     if (!this.ctx) return;
     this.song = name; this.step = 0; this.next = this.ctx.currentTime + 0.08;
     // 少し先の音まで予約しておくので、画面が重くなってもリズムがくずれない
@@ -106,7 +135,7 @@ const Sound = {
       }
     }, 40);
   },
-  stopMusic() { clearInterval(this.timer); this.timer = null; this.song = null; },
+  stopMusic() { clearInterval(this.timer); this.timer = null; this.song = null; this.want = null; },
 
   songStep(song, step, t) {
     const s = step % song.steps.length, beat = s % 8, bar = song.bars[Math.floor(s / 8)];
@@ -154,3 +183,5 @@ const Sound = {
     if (name === 'lose') [330, 294, 247, 196].forEach((f, i) => T(f, 0.4, 'triangle', 0.18, 0, i * 0.22));
   }
 };
+/* WAKE：どこをさわっても、音の準備をする。準備がすんでいれば何もしない */
+for (const type of ['touchend', 'pointerup', 'mousedown', 'click', 'keydown']) window.addEventListener(type, () => Sound.wake(), { capture: true, passive: true });

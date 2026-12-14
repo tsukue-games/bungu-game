@@ -24,7 +24,8 @@ const TYPES = {
    fx:攻撃の見た目（shot=弾 beam=光線 boom=爆発）
    crit:大当たり(2倍)の確率 / coin:倒したときのひらめきの倍率
    unlock:このステージ数をクリアすると仲間になる（0 は最初から）
-   drawer:ひきだしから出る文具。2=レア 3=激レア 4=超激レア 6=限定
+   drawer:ひきだしから出る文具。2=レア 3=激レア 4=超激レア 6=限定 7=伝説レア
+   lastCut:章の最後のボスを、この回数の攻撃で倒す
    months:限定キャラが、ガチャに出る月
    evo:Lv5で進化した、第二形態の名前（第三形態は、下の THIRD にある） */
 const UNITS = [
@@ -81,6 +82,9 @@ const UNITS = [
   { id: 'yukishiro', name: '白銀の彫刻刀 ユキシロ', evo: '白銀の大彫刻刀 ユキシロ', cost: 2400, hp: 6500, atk: 650, range: 120, speed: 120, interval: 0.8, windup: 0.15, kb: 2, cd: 65, drawer: 6, months: [1, 4, 7, 10], area: true, crit: 0.35, revive: true, fx: 'slash', note: '雪のように白い刃。目にも止まらぬ速さで彫りつづけ、倒れても一度だけよみがえる。' },
   { id: 'hoshiochi', name: '流星の文鎮 ホシオチ', evo: '流星の大文鎮 ホシオチ', cost: 2500, hp: 15000, atk: 1200, range: 170, speed: 30, interval: 3, windup: 0.6, kb: 0, cd: 80, drawer: 6, months: [2, 5, 8, 11], area: true, push: 0.6, bossKill: 1.5, fx: 'boom', shout: '星おとし', note: '空から落ちてきた石の文鎮。一歩も引かず、すべての属性の攻撃を半分に受ける。' },
 
+  /* 伝説レア：どのひきだしからも、10万回に1回だけ出る。攻撃はけたちがいだが、体力は黄金えんぴつ王と同じ */
+  { id: 'randcut', name: '特攻！ランドセルカッター！', evo: '大特攻！ランドセルカッター！', cost: 2400, hp: 1750, atk: 3000, range: 150, speed: 150, interval: 2, windup: 0.3, kb: 2, cd: 60, drawer: 7, area: true, lastCut: 5, fx: 'cutter', shout: 'ランドセルカッター', note: '背中のランドセルから、光る刃を広げて飛びこむ伝説の文具。どの章の最後のボスも、5発で倒す。ただし、体力は黄金えんぴつ王と同じ。' },
+
   /* イベントのごほうびキャラ（ガチャからは出ない） */
   { id: 'sakura', name: 'さくらスタンプ姫', evo: 'さくらスタンプ女王', cost: 420, hp: 775, atk: 100, range: 180, speed: 50, interval: 1.9, windup: 0.4, kb: 2, cd: 12, event: true, area: true, heal: 0.05, note: '花びらで敵を包み、味方をいやす。' },
   { id: 'kabuto', name: 'おりがみ兜丸', evo: 'おりがみ兜大将', cost: 480, hp: 1650, atk: 120, range: 60, speed: 60, interval: 1.6, windup: 0.35, kb: 1, cd: 14, event: true, area: true, note: '折り目正しい若武者。かたくて頼れる。' },
@@ -124,6 +128,7 @@ const AFFINITY = {
   yotobari: { strong: ALL },
   yukishiro:{ strong: ['dust', 'paper', 'fluff'] },
   hoshiochi:{ strong: ['rubber', 'hard'], guard: ALL },
+  randcut: { strong: ALL },
   sakura: { strong: ['fluff'] },
   kabuto: { strong: ['paper'], guard: ['hard'] },
   uchiwa: { strong: ['wet', 'dust'] },
@@ -237,6 +242,7 @@ const THIRD = {
   yotobari: ['永遠の夜 ヨトバリ・極', { stop: 1, reach: 40 }],
   yukishiro: ['絶対零度 ユキシロ・極', { crit: 0.5, slow: 2 }],
   hoshiochi: ['銀河の核 ホシオチ・極', { stop: 1, bossKill: 2 }],
+  randcut: ['伝説神！ランドセルカッター！', { crit: 0.3, reach: 40 }],
   sakura: ['千年ざくらのスタンプ姫神', { heal: 0.09, slow: 1.5 }],
   kabuto: ['無敵のおりがみ兜', { push: 0.4, guard: ['rubber'] }],
   uchiwa: ['台風うちわ大明神', { push: 0.7, strong: ['rubber'] }],
@@ -246,8 +252,8 @@ const THIRD = {
   daruma: ['七福だるまぶんちん', { push: 0.4, crit: 0.2 }],
   choco: ['三つ星ショコラ皇帝', { coin: 3.5, stop: 0.8 }]
 };
-/* 第三形態に必要な進化メダルの数（レア度ごと。1=ふつう 2=レア 3=激レア 4=超激レア 5=イベント 6=限定） */
-const THIRD_COST = { 1: { medal: 3, gold: 0 }, 2: { medal: 4, gold: 0 }, 3: { medal: 6, gold: 0 }, 5: { medal: 6, gold: 0 }, 4: { medal: 8, gold: 1 }, 6: { medal: 12, gold: 3 } };
+/* 第三形態に必要な進化メダルの数（レア度ごと。1=ふつう 2=レア 3=激レア 4=超激レア 5=イベント 6=限定 7=伝説レア） */
+const THIRD_COST = { 7: { medal: 15, gold: 4 }, 1: { medal: 3, gold: 0 }, 2: { medal: 4, gold: 0 }, 3: { medal: 6, gold: 0 }, 5: { medal: 6, gold: 0 }, 4: { medal: 8, gold: 1 }, 6: { medal: 12, gold: 3 } };
 const thirdCost = u => THIRD_COST[u.event ? 5 : u.drawer || 1];
 /* 第三形態の能力を、元の文具から組み立てる。u.third で取り出せる */
 function makeThird(u, [name, up]) {
@@ -307,6 +313,8 @@ const ENEMIES = {
   dodge:   { id: 'dodge',   name: 'どろんこドッジ王', type: ['rubber', 'wet'], hp: 6200, atk: 150, range: 230, speed: 26, interval: 2.4, windup: 0.5, kb: 3, reward: 1100, area: true, push: 0.4, boss: true, note: '昼休みのボス。どろのついたボールを、遠くから投げてくる。' },
   homework:{ id: 'homework', name: 'しゅくだい大魔神', type: ['paper', 'fluff'], hp: 11500, atk: 210, range: 200, speed: 20, interval: 2.6, windup: 0.6, kb: 3, reward: 2400, area: true, stop: 0.5, boss: true,
              rage: { at: 0.5, power: 1.3, haste: 1.25, call: ['nemuke', 'batsu', 'batsu'] }, note: '帰りの会のボス。わすれられた宿題が、つもってできた。ほんとうは、はなまるがほしい。' },
+  mazekoze:{ id: 'mazekoze', name: 'よごれ魔神マゼコゼ', type: ['wet', 'hard'], hp: 15000, atk: 240, range: 260, speed: 18, interval: 2.4, windup: 0.6, kb: 2, reward: 3000, area: true, push: 0.5, slow: 1.5, boss: true,
+             rage: { at: 0.5, power: 1.3, haste: 1.3, call: ['ember', 'slime', 'bone'] }, note: '超スーパー激ムズコースの主。インクも、ほこりも、こげも、ぜんぶまざって生まれた魔神。' },
   ring:    { id: 'ring',    name: 'コーヒーわ大将', type: ['wet'],   hp: 2600, atk: 110, range: 110, speed: 24,  interval: 2.6, windup: 0.6,  kb: 3, reward: 400, area: true, boss: true, note: '第1章のボス。カップの跡から生まれた。' },
   dustking:{ id: 'dustking',name: 'わたぼこり大王', type: ['dust','fluff'],  hp: 4200, atk: 120, range: 140, speed: 20,  interval: 2.8, windup: 0.6,  kb: 3, reward: 600, area: true, push: 0.5, boss: true, note: '第2章のボス。味方をまとめて吹き飛ばす。' },
   inkdako: { id: 'inkdako', name: 'すみつぼの主',   type: ['wet'],   hp: 5200, atk: 140, range: 200, speed: 18,  interval: 3.0, windup: 0.7,  kb: 4, reward: 900, area: true, slow: 1.5, boss: true, note: '第3章のボス。長い墨の腕でなぎはらう。' },
@@ -495,6 +503,12 @@ const STAGES = [
     waves: [w('crumb', 2, 3), w('bone', 9, 17), w('ember', 18, 14), w('slime', 30, 20)], onHalf: ['rex', 'bone', 'crumb', 'crumb', 'crumb'] }
 ];
 
+/* 章の最後のボスは、ほかの場所に出るときよりも強い。後ろの章ほど、倍率も大きくなる */
+STAGES.forEach((s, i) => { if (i % 5 === 4) { const c = Math.floor(i / 5); s.king = { hp: 1.5 + c * 0.12, atk: 1.15 + c * 0.03 }; } });
+/* 審査：章の最後のボスをはじめて倒したら、審査する人の合格をもらってから次の章へ進む
+   1〜3章と4章からで、審査する人がちがう。だれなのかは、記録を預かる側（server.js / worker.js）が決める */
+const needsCheck = i => i % 5 === 4;
+
 /* 机の設備：シールで強くでき、どの戦闘でもずっと効く。step は1Lvごとの伸び */
 const UPGRADES = {
   rate:   { name: 'ひらめきの速さ', step: 0.08, note: 'お金にあたる「ひらめき」が、たまる速さ' },
@@ -578,11 +592,11 @@ function eventStage(ev, d) {
 
 /* ガチャのランク。上のランクほど値段が高く、良い文具が出やすい
    cost:1回のシール / cost10:10連のシール / sure:10連で必ず1つ出るレア度
-   rate:出やすさ(%) 1=ふつう 2=レア 3=激レア 4=超激レア 6=限定（合計は100） */
+   rate:出やすさ(%) 1=ふつう 2=レア 3=激レア 4=超激レア 6=限定 7=伝説レア（合計は100。0.001% は10万回に1回） */
 const GACHAS = [
-  { id: 'copper', name: '銅のひきだし', cost: 10,  cost10: 90,  sure: 2, rate: { 1: 56, 2: 30, 3: 10, 4: 3, 6: 1 }, note: 'シールが少なくても引ける。今いる文具のレベル上げにも。' },
-  { id: 'silver', name: '銀のひきだし', cost: 30,  cost10: 270, sure: 3, rate: { 2: 51, 3: 35, 4: 11, 6: 3 }, note: 'レア以上しか出ない。仲間を増やしたいときに。' },
-  { id: 'gold',   name: '金のひきだし', cost: 100, cost10: 900, sure: 4, rate: { 3: 55, 4: 35, 6: 10 }, note: '激レア以上しか出ない。強い文具をねらうときに。' }
+  { id: 'copper', name: '銅のひきだし', cost: 10,  cost10: 90,  sure: 2, rate: { 1: 55.999, 2: 30, 3: 10, 4: 3, 6: 1, 7: 0.001 }, note: 'シールが少なくても引ける。今いる文具のレベル上げにも。' },
+  { id: 'silver', name: '銀のひきだし', cost: 30,  cost10: 270, sure: 3, rate: { 2: 50.999, 3: 35, 4: 11, 6: 3, 7: 0.001 }, note: 'レア以上しか出ない。仲間を増やしたいときに。' },
+  { id: 'gold',   name: '金のひきだし', cost: 100, cost10: 900, sure: 4, rate: { 3: 54.999, 4: 35, 6: 10, 7: 0.001 }, note: '激レア以上しか出ない。強い文具をねらうときに。' }
 ];
 /* ガチャのイベント。上から順に見て、今日の日付に合う最初の1つが開かれる
    month:その月だけ（無ければ毎月） / from〜to:日 / up:確率の倍率 / allLimited:限定キャラが全員出る
@@ -604,10 +618,10 @@ function gachaRates(gacha, event) {
   return rate;
 }
 
-const RANK = { 6: '限定', 5: 'イベント', 1: 'ふつう', 2: 'レア', 3: '激レア', 4: '超激レア' };
+const RANK = { 7: '伝説レア', 6: '限定', 5: 'イベント', 1: 'ふつう', 2: 'レア', 3: '激レア', 4: '超激レア' };
 
 /* レベルと進化を合わせた強さの倍率 */
 const powerOf = (lv, third) => (1 + RULES.levelUp * (lv - 1)) * (lv >= RULES.evoLevel ? RULES.evoBonus : 1) * (third ? RULES.thirdBonus : 1);
 const levelCost = lv => lv * 2;
 
-if (typeof module !== 'undefined') module.exports = { ALL, makeThird, THIRD, THIRD_COST, thirdCost, GACHAS, GACHA_EVENTS, gachaEventOn, pickTypeOn, gachaRates, SPECIAL, SPECIAL_TEXT, EVENTS, EVENT_LEVELS, eventStage, TYPES, matches, UNITS, ENEMIES, CHAPTERS, STAGES, RULES, RANK, UPGRADES, upgradeCost, ITEMS, FOE_MODES, powerOf, levelCost };
+if (typeof module !== 'undefined') module.exports = { ALL, makeThird, THIRD, THIRD_COST, thirdCost, GACHAS, GACHA_EVENTS, gachaEventOn, pickTypeOn, gachaRates, SPECIAL, SPECIAL_TEXT, EVENTS, EVENT_LEVELS, eventStage, TYPES, matches, UNITS, ENEMIES, CHAPTERS, STAGES, RULES, RANK, UPGRADES, upgradeCost, ITEMS, FOE_MODES, powerOf, levelCost, needsCheck };

@@ -98,7 +98,7 @@ const STORY = (() => {
   ].map((s, i) => {
     // もらえる進化メダル：先の時間ほど多い。3つめはボスで、金のメダルも出る
     const c = Math.floor(i / 3), boss = i % 3 === 2;
-    return { ...s, medal: 3 + Math.floor(c / 2) + (boss ? 2 : 0), gold: boss ? 1 : 0 };
+    return { ...s, ...(boss ? { king: { hp: 1.5, atk: 1.15 } } : {}), medal: 3 + Math.floor(c / 2) + (boss ? 2 : 0), gold: boss ? 1 : 0 };
   });
 })();
 const STORY_END = [

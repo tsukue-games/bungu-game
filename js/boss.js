@@ -28,16 +28,19 @@ function notice(text) {
 async function readNews() {
   const { id, mode, token } = player;
   if (!id || mode === 'local' || player.kicked) return;
+  const asked = save.wait;
   let d;
   try {
-    const r = await tell(mode, 'news', { token, seen: save.giftNo });
+    const r = await tell(mode, 'news', { token, seen: save.giftNo, wait: save.wait });
     if (player.id !== id || player.token !== token) return;      // 待っている間に人が代わった
     if (r.status === 401) return kickOut();
     if (!r.ok) return;
     d = await r.json();
   } catch (e) { return; }                                        // つながらないときは、次の回にまた聞く
   if (player.id !== id || player.token !== token) return;
-  player.no = d.no; player.boss = !!d.boss;
+  player.no = d.no; player.boss = !!d.boss; player.judge = !!d.judge; player.todo = Number(d.todo) || 0;
+  const reset = !player.boss && dropAdmin();                    // 管理者モードは、運営だけのもの
+  if (reset) store();
   const gifts = d.gifts.filter(g => g.id > save.giftNo), sum = gifts.reduce((a, g) => a + g.n, 0);
   if (gifts.length) {
     save.giftNo = Math.max(...gifts.map(g => g.id));
@@ -49,11 +52,15 @@ async function readNews() {
   world = { ...d.world, until: Date.now() + d.world.left * 1000 };
   const changed = before !== JSON.stringify([world.gacha, world.season, world.double, worldOn()]);
   if (changed && worldOn() && !gifts.length) notice(`みんなのイベント開催中！　${worldNames().join('・')}`);
+  const judged = settleCheck(asked === save.wait ? d.claim : 0);
   showBoss();
-  if ((changed || gifts.length) && !$('prep').hidden && !pulling && tab !== 'duel') renderPrep();
+  if ((changed || gifts.length || judged || reset) && !$('prep').hidden && !pulling && tab !== 'duel') renderPrep();
 }
 function showBoss() {
   $('btnBoss').hidden = !player.boss;
+  document.querySelectorAll('.adminBtn').forEach(b => { b.hidden = !player.boss; });
+  if (!player.boss && $('admin').open) $('admin').close();
+  $('btnJudge').hidden = !player.judge; $('btnJudge').textContent = player.todo ? `審査（${player.todo}）` : '審査'; $('btnJudge').classList.toggle('todo', player.todo > 0);
   $('myNo').textContent = player.id && player.no ? `あなたの番号：No.${player.no}` : '';
 }
 setInterval(() => { if (!document.hidden) readNews(); }, 60000);
