@@ -8,7 +8,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="文具戦線">
 <title>つくえの文具戦線</title>
-<link rel="stylesheet" href="css/game.css?v=58">
+<link rel="stylesheet" href="css/game.css?v=59">
 </head>
 <body>
 
@@ -116,6 +116,8 @@
   <div class="field">
     <canvas id="view" aria-label="戦場。押した場所にデスクライトが動き、なぞると横に移動します"></canvas>
     <div id="items"></div>
+    <button id="god" hidden title="破壊の神：シール50枚で、画面の中の敵全員に20万ダメージ" aria-label="破壊の神に頼む。シール50枚で、画面の中の敵全員に20万ダメージ"><canvas id="godPic" width="260" height="260"></canvas><b>破壊の神 <kbd>H</kbd></b><span>50シール</span><small id="godLeft"></small></button>
+    <p id="godSay" role="status" hidden></p>
     <p id="buffs"></p>
     <p id="tip"></p>
     <b id="duelClock"></b>
@@ -273,19 +275,19 @@
 </dialog>
 <p id="notice" role="status" hidden></p>
 
-<script src="js/data.js?v=58"></script>
-<script src="js/engine.js?v=58"></script>
-<script src="js/versus.js?v=58"></script>
-<script src="js/sprites.js?v=58"></script>
-<script src="js/crowd.js?v=58"></script>
-<script src="js/sound.js?v=58"></script>
-<script src="js/story.js?v=58"></script>
-<script src="js/super.js?v=58"></script>
-<script src="js/main.js?v=58"></script>
-<script src="js/evolve.js?v=58"></script>
-<script src="js/duel.js?v=58"></script>
-<script src="js/boss.js?v=58"></script>
-<script src="js/feedback.js?v=58"></script>
-<script src="js/account.js?v=58"></script>
+<script src="js/data.js?v=59"></script>
+<script src="js/engine.js?v=59"></script>
+<script src="js/versus.js?v=59"></script>
+<script src="js/sprites.js?v=59"></script>
+<script src="js/crowd.js?v=59"></script>
+<script src="js/sound.js?v=59"></script>
+<script src="js/story.js?v=59"></script>
+<script src="js/super.js?v=59"></script>
+<script src="js/main.js?v=59"></script>
+<script src="js/evolve.js?v=59"></script>
+<script src="js/duel.js?v=59"></script>
+<script src="js/boss.js?v=59"></script>
+<script src="js/feedback.js?v=59"></script>
+<script src="js/account.js?v=59"></script>
 </body>
 </html>
