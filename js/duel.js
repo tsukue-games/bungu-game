@@ -57,12 +57,12 @@ async function loadInfo() {
 
 /* 文具を8つまで選ぶ画面 */
 function pickView() {
-  const L = lobby, who = L.who, formIn = id => Math.min(2, formOf(id)), list = UNITS.filter(u => L.fair ? !(u.drawer >= 7) : save.owned.includes(u.id) && !deskNoteFor(u.cost));   // 「公平」では、伝説レアは使えない。対戦は設備なしなので、高すぎて呼べない文具も外す
+  const L = lobby, who = L.who, list = UNITS.filter(u => L.fair || save.owned.includes(u.id));
   if (!L.picks[who]) { const first = who ? STARTER : save.team; L.picks[who] = first.filter(id => list.some(u => u.id === id)); if (!L.picks[who].length) L.picks[who] = list.slice(0, 3).map(u => u.id); }
   const mine = L.picks[who], name = L.kind === 'local' ? (who ? '右（赤）の人' : '左（青）の人') : 'あなた';
   const grid = el('div', 'pickGrid');
-  const chosen = el('div', 'pickGrid chosen'), ranks = el('div', 'levels'), shown = list.filter(u => !L.rank || rankOf(u) === L.rank).sort((a, b) => a.cost - b.cost), max = L.max || 60;
-  for (const r of [0, 4, 3, 2, 6, 5, 1, ...(L.fair ? [] : [7])]) { const b = button(r ? RANK[r] : 'ぜんぶ', () => { L.rank = r; L.max = 60; renderDuel(); }); b.setAttribute('aria-pressed', (L.rank || 0) === r); ranks.append(b); }
+  const chosen = el('div', 'pickGrid chosen'), ranks = el('div', 'levels ranks'), shown = list.filter(u => !L.rank || rankOf(u) === L.rank).sort((a, b) => a.cost - b.cost), max = L.max || 60;
+  for (const r of [0, 8, 7, 4, 3, 2, 6, 5, 1]) { const b = button(r ? RANK[r] : 'ぜんぶ', () => { L.rank = r; L.max = 60; renderDuel(); }); b.setAttribute('aria-pressed', (L.rank || 0) === r); ranks.append(b); }
   const card = u => {
     const b = button('', () => {
       const i = mine.indexOf(u.id);
@@ -70,8 +70,8 @@ function pickView() {
       renderDuel();
     }, 'pickUnit');
     b.setAttribute('aria-pressed', mine.includes(u.id));
-    b.append(icon(u.id, L.fair ? VERSUS.level >= RULES.evoLevel : formIn(u.id)));
-    b.insertAdjacentHTML('beforeend', `<span>${L.fair ? u.name : formName(u, formIn(u.id))}</span><strong>${u.cost}</strong>`);
+    b.append(icon(u.id, L.fair ? VERSUS.level >= RULES.evoLevel : formOf(u.id)));
+    b.insertAdjacentHTML('beforeend', `<span>${L.fair ? u.name : formName(u, formOf(u.id))}</span><strong>${duelCost(u)}</strong>`);
     b.title = u.note;
     return b;
   };
@@ -80,13 +80,13 @@ function pickView() {
   const ok = button(L.kind === 'local' && !who ? '決定（次は右の人）' : L.kind === 'online' ? '準備OK' : '対戦を始める', () => donePick(), 'primary');
   ok.disabled = !mine.length;
   const bar = el('div', 'pickBar'); bar.append(el('span', '', `<b>${name}</b>の文具　${mine.length} / ${RULES.teamSize}`), ok);
-  return [el('h2', '', '出撃する文具を選ぶ'), el('p', 'note', `下の数字は呼ぶ値段です。安い文具と高い文具をまぜるのがこつ。${L.fair ? '' : '（育てたLvと姿のまま戦います。第四形態から先の文具は、対戦では第三形態になります）'}`), bar, chosen, el('h3', '', 'この中から選ぶ'), ranks, grid, ...more, el('p', 'duelNote', L.note)];
+  return [el('h2', '', '出撃する文具を選ぶ'), el('p', 'note', `下の数字は呼ぶ値段です。安い文具と高い文具をまぜるのがこつ。対戦で呼ぶ値段は、どんなに高い文具でも${RULES.ideaMax[RULES.ideaMax.length - 1]}までです（ノートを最大まで育てると呼べます）。${L.fair ? '' : '育てたLvと姿のまま戦います。'}`), bar, chosen, el('h3', '', 'この中から選ぶ'), ranks, grid, ...more, el('p', 'duelNote', L.note)];
 }
 function donePick() {
-  const L = lobby, levels = Object.fromEntries(L.picks[L.who].map(id => [id, levelOf(id)])), team = cleanTeam({ ids: L.picks[L.who], levels, third: save.third }, L.fair);
+  const L = lobby, levels = Object.fromEntries(L.picks[L.who].map(id => [id, levelOf(id)])), team = cleanTeam({ ids: L.picks[L.who], levels, third: save.third, forms: save.forms }, L.fair);
   if (L.kind === 'online') {
     L.teams[0] = team; L.sent = true; L.step = 'wait'; renderDuel();
-    if (L.host) tryStart(); else L.link.send({ t: 'team', ids: team.ids, levels, third: team.third });
+    if (L.host) tryStart(); else L.link.send({ t: 'team', ids: team.ids, levels, third: team.third, forms: team.forms });
     return;
   }
   L.teams[L.who] = team;
@@ -95,10 +95,12 @@ function donePick() {
   startDuel(new Versus(L.teams, randomTheme()), L.kind);
 }
 const randomTheme = () => { const t = Object.keys(VERSUS_SKY); return t[Math.floor(Math.random() * t.length)]; };
-/* コンピューターの編成：壁2つ・安い文具2つ・中くらい2つ・切り札2つ */
+/* コンピューターの編成：壁2つ・安い文具2つ・中くらい2つ・切り札2つ
+   あなたが伝説レアや秘伝レアを使うときは、コンピューターも同じ数だけ使う（2体まで） */
 function cpuTeam() {
-  const ids = ['eraser', 'notebook'], pick = (n, ok) => { const list = UNITS.filter(u => !(u.drawer >= 7) && ok(u) && !ids.includes(u.id)); while (n-- && list.length) ids.push(list.splice(Math.floor(Math.random() * list.length), 1)[0].id); };
-  pick(2, u => u.cost <= 220); pick(2, u => u.cost > 220 && u.cost <= 600); pick(2, u => u.cost > 600 && u.cost <= 1300);
+  const ids = ['eraser', 'notebook'], pick = (n, ok) => { const list = UNITS.filter(u => ok(u) && !ids.includes(u.id)); while (n-- && list.length) ids.push(list.splice(Math.floor(Math.random() * list.length), 1)[0].id); };
+  const strong = Math.min(2, lobby.teams[0].ids.filter(id => unitOf(id).drawer >= 7).length);
+  pick(strong, u => u.drawer >= 7); pick(2, u => u.cost <= 220); pick(2, u => u.cost > 220 && u.cost <= 600); pick(2 - strong, u => u.cost > 600 && u.cost <= 1300);
   const mine = Object.values(lobby.teams[0].levels), lv = Math.round(mine.reduce((a, b) => a + b, 0) / mine.length);
   return cleanTeam({ ids, levels: Object.fromEntries(ids.map(id => [id, lv])), third: ids.slice(0, lobby.teams[0].third.length) }, lobby.fair);   // 第三形態の数も、あなたに合わせる
 }
@@ -125,8 +127,8 @@ function startDuel(war, kind) {
 function dealCards(boxId, seat, labels) {
   const list = seat.ids.map((id, i) => {
     const u = unitOf(id), b = button('', () => battle && !paused && seat.summon(u), 'card' + (isStar(u) ? ' lim' : ''));
-    b.append(icon(id, seat.third.includes(id) ? 2 : seat.levels[id] >= RULES.evoLevel)); b.title = u.name;
-    b.insertAdjacentHTML('beforeend', `<span>${isLimited(u) ? u.name.split(' ')[1] : u.name}</span><strong>${u.cost}</strong><kbd>${labels[i]}</kbd><div class="cool"></div>`);
+    b.append(icon(id, seat.formFor(id))); b.title = u.name;
+    b.insertAdjacentHTML('beforeend', `<span>${isLimited(u) ? u.name.split(' ')[1] : u.name}</span><strong>${duelCost(u)}</strong><kbd>${labels[i]}</kbd><div class="cool"></div>`);
     return { u, b, cool: b.querySelector('.cool') };
   });
   $(boxId).replaceChildren(...list.map(c => c.b));

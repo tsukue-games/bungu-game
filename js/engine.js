@@ -35,6 +35,7 @@ class Battle {
     this.waves = stage.waves.map(w => ({ e: w.e, next: w.from, every: w.every, left: w.max || Infinity }));
     this.halfDone = false;
     this.baseRate = 1;                        // 拠点へのダメージの倍率（対戦で使う）
+    this.baseMax = Infinity;                  // 1回の攻撃で拠点に入るダメージの上限（対戦で使う）
     this.result = null;                       // 'win' / 'lose'
     this.events = [];
     this.nextId = 1;
@@ -44,6 +45,7 @@ class Battle {
   ideaMax() { return Math.round(RULES.ideaMax[this.noteLv] * (1 + UPGRADES.note.step * this.up.note)); }
   ideaRate() { return RULES.ideaRate[this.noteLv] * (1 + UPGRADES.rate.step * this.up.rate); }
   noteCost() { return Math.round((RULES.noteCost[this.noteLv] || 0) * (1 - UPGRADES.note.sub * this.up.note)); }  // 0 なら最大Lv
+  costOf(def) { return def.cost; }
   cdOf(def) { return def.cd * (1 - UPGRADES.cook.step * this.up.cook); }
   weightCd() { return RULES.weightCd * (1 - UPGRADES.weight.sub * this.up.weight); }
   weightAtk() { return RULES.weightAtk * this.stage.mag * (1 + UPGRADES.weight.step * this.up.weight); }
@@ -344,8 +346,9 @@ class Battle {
       if (d.push && o.hp > 0 && !o.def.boss && Math.random() < d.push) this.knock(o);
     }
     if (this.baseInReach(f) && (d.area || !hit.length)) {
-      if (f.side === 1) this.enemyHp = Math.max(0, this.enemyHp - power * this.baseRate);
-      else this.playerHp = Math.max(0, this.playerHp - power * this.baseRate);
+      const hurt = Math.min(this.baseMax, power * this.baseRate);
+      if (f.side === 1) this.enemyHp = Math.max(0, this.enemyHp - hurt);
+      else this.playerHp = Math.max(0, this.playerHp - hurt);
       this.events.push({ type: 'base', side: -f.side });
     }
     if (d.heal) for (const o of this.fighters) if (o.side === f.side && Math.abs(o.x - f.x) <= d.range) this.heal(o, d.heal);
@@ -401,19 +404,20 @@ function autoPlay(b, seat, team, side) {
   const near = foes.filter(f => Math.abs(f.x - seat.lamp.x) < RULES.lampRadius);
   if (near.length >= 2 || near.some(f => f.def.boss || f.def.cost >= 400)) seat.dropWeight();
   // 壁役：値段のわりに体力が多い文具を、いつも前に置く
-  const walls = [...team].sort((x, y) => y.hp / y.cost - x.hp / x.cost).slice(0, 2).filter(u => u.cost <= 400);
+  const walls = team.filter(u => !(u.drawer >= 7)).sort((x, y) => y.hp / y.cost - x.hp / x.cost).slice(0, 2).filter(u => u.cost <= 400);
+  const price = u => seat.costOf(u);
   const front = mine.filter(f => walls.some(u => u.id === f.def.id)).length;
   if (front < 4) for (const u of walls) if (seat.summon(u)) break;
   // 味方がそろったら、ノートを先に育てる。高い切り札がいるときは最大まで
   //（壁役のほかに呼べる文具がまだ1つも無いなら、早めに育てる）
-  const others = team.filter(u => !walls.includes(u)), need = others.length && Math.min(...others.map(u => u.cost)) > seat.ideaMax() ? 3 : 4 + seat.noteLv;
+  const others = team.filter(u => !walls.includes(u)), need = others.length && Math.min(...others.map(price)) > seat.ideaMax() ? 3 : 4 + seat.noteLv;
   if (mine.length >= need && seat.canUpgradeNote()) seat.upgradeNote();
-  const big = team.filter(u => u.cost > seat.ideaMax()).length, saveUp = big && mine.length >= need && seat.noteLv < RULES.noteCost.length;
+  const big = team.filter(u => price(u) > seat.ideaMax()).length, saveUp = big && mine.length >= need && seat.noteLv < RULES.noteCost.length;
   if (saveUp) return;
-  for (const u of [...team].sort((x, y) => y.cost - x.cost)) {
+  for (const u of [...team].sort((x, y) => price(y) - price(x) || y.cost - x.cost)) {
     if (walls.includes(u)) continue;
-    if (seat.idea >= Math.min(u.cost + 60, seat.ideaMax())) seat.summon(u);
-    else if (u.cost > 900 && mine.length >= 8 && !(seat.cooldown[u.id] > 0) && u.cost <= seat.ideaMax()) break;   // 切り札のためにためる
+    if (seat.idea >= Math.min(price(u) + 60, seat.ideaMax())) seat.summon(u);
+    else if (price(u) > 900 && mine.length >= 8 && !(seat.cooldown[u.id] > 0) && price(u) <= seat.ideaMax()) break;   // 切り札のためにためる
   }
 }
 
@@ -423,7 +427,7 @@ function autoPlay(b, seat, team, side) {
 function openDrawer(owned, levels, rnd, opt) {
   const { rate = GACHAS[0].rate, least = 1, limited = [], pick } = opt || {};
   let roll = rnd() * 100, rank = Math.min(...Object.keys(rate));
-  for (const r of [7, 6, 4, 3, 2]) if (rate[r]) { if (roll < rate[r]) { rank = r; break; } roll -= rate[r]; }
+  for (const r of [8, 7, 6, 4, 3, 2]) if (rate[r]) { if (roll < rate[r]) { rank = r; break; } roll -= rate[r]; }
   rank = least === 6 ? 6 : Math.max(rank, least);       // 限定確定のときは、選んだ限定キャラだけ
   const ok = u => (levels[u.id] || 1) < RULES.maxLevel || !owned.includes(u.id);
   const pool = r => UNITS.filter(u => (r === 1 ? !u.drawer && !u.event && owned.includes(u.id) : u.drawer === r) && (r !== 6 || limited.includes(u.id)) && ok(u));

@@ -25,7 +25,7 @@ $('feedForm').onsubmit = async e => {
   feeding = true; $('feedGo').disabled = true; sayF('送っています…');
   try {
     const r = await tell(player.mode, 'report', { token: player.token, kind: $('feedKind').value, text });
-    if (r.ok) { $('feedText').value = ''; countFeed(); sayF('送りました。ありがとう！'); Sound.play('note'); }
+    if (r.ok) { $('feedText').value = ''; countFeed(); sayF(`運営に届きました。ありがとう！\n送った文：「${text}」`); Sound.play('note'); }
     else sayF(r.status === 429 ? '1日に送れるのは10通までです。また明日送ってください。' : r.status === 401 ? 'いったん終わりました。もう一度入ってください。' : 'うまく送れませんでした。少し待って、もう一度試してください。');
   } catch (x) { sayF('つながりませんでした。書いた文は残っています。少し待って、もう一度試してください。'); }
   feeding = false; $('feedGo').disabled = false;

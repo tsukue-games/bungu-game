@@ -24,7 +24,7 @@ const TYPES = {
    fx:攻撃の見た目（shot=弾 beam=光線 boom=爆発）
    crit:大当たり(2倍)の確率 / coin:倒したときのひらめきの倍率
    unlock:このステージ数をクリアすると仲間になる（0 は最初から）
-   drawer:ひきだしから出る文具。2=レア 3=激レア 4=超激レア 6=限定 7=伝説レア 8=秘伝（ガチャからは出ない）
+   drawer:ひきだしから出る文具。2=レア 3=激レア 4=超激レア 6=限定 7=伝説レア 8=秘伝レア（金のひきだしだけ）
    lastCut:章の最後のボスを、この回数の攻撃で倒す
    months:限定キャラが、ガチャに出る月
    evo:Lv5で進化した、第二形態の名前（第三形態は、下の THIRD にある） */
@@ -511,9 +511,6 @@ const STAGES = [
 
 /* 章の最後のボスは、ほかの場所に出るときよりも強い。後ろの章ほど、倍率も大きくなる */
 STAGES.forEach((s, i) => { if (i % 5 === 4) { const c = Math.floor(i / 5); s.king = { hp: 1.5 + c * 0.12, atk: 1.15 + c * 0.03 }; } });
-/* 審査：章の最後のボスをはじめて倒したら、審査する人の合格をもらってから次の章へ進む
-   1〜3章と4章からで、審査する人がちがう。だれなのかは、記録を預かる側（server.js / worker.js）が決める */
-const needsCheck = i => i % 5 === 4;
 
 /* 机の設備：シールで強くでき、どの戦闘でもずっと効く。step は1Lvごとの伸び */
 const UPGRADES = {
@@ -598,11 +595,12 @@ function eventStage(ev, d) {
 
 /* ガチャのランク。上のランクほど値段が高く、良い文具が出やすい
    cost:1回のシール / cost10:10連のシール / sure:10連で必ず1つ出るレア度
-   rate:出やすさ(%) 1=ふつう 2=レア 3=激レア 4=超激レア 6=限定 7=伝説レア（合計は100。0.002% は、2体それぞれが10万回に1回） */
+   rate:出やすさ(%) 1=ふつう 2=レア 3=激レア 4=超激レア 6=限定 7=伝説レア 8=秘伝レア（合計は100。0.002% は、2体それぞれが10万回に1回。SECRET は30万回に1回） */
+const SECRET = 100 / 300000;
 const GACHAS = [
   { id: 'copper', name: '銅のひきだし', cost: 10,  cost10: 90,  sure: 2, rate: { 1: 55.998, 2: 30, 3: 10, 4: 3, 6: 1, 7: 0.002 }, note: 'シールが少なくても引ける。今いる文具のレベル上げにも。' },
   { id: 'silver', name: '銀のひきだし', cost: 30,  cost10: 270, sure: 3, rate: { 2: 50.998, 3: 35, 4: 11, 6: 3, 7: 0.002 }, note: 'レア以上しか出ない。仲間を増やしたいときに。' },
-  { id: 'gold',   name: '金のひきだし', cost: 100, cost10: 900, sure: 4, rate: { 3: 54.998, 4: 35, 6: 10, 7: 0.002 }, note: '激レア以上しか出ない。強い文具をねらうときに。' }
+  { id: 'gold',   name: '金のひきだし', cost: 100, cost10: 900, sure: 4, rate: { 3: 54.998 - SECRET, 4: 35, 6: 10, 7: 0.002, 8: SECRET }, note: '激レア以上しか出ない。秘伝レアが出るのは、ここだけ！' }
 ];
 /* ガチャのイベント。上から順に見て、今日の日付に合う最初の1つが開かれる
    month:その月だけ（無ければ毎月） / from〜to:日 / up:確率の倍率 / allLimited:限定キャラが全員出る
@@ -624,7 +622,7 @@ function gachaRates(gacha, event) {
   return rate;
 }
 
-const RANK = { 8: '秘伝', 7: '伝説レア', 6: '限定', 5: 'イベント', 1: 'ふつう', 2: 'レア', 3: '激レア', 4: '超激レア' };
+const RANK = { 8: '秘伝レア', 7: '伝説レア', 6: '限定', 5: 'イベント', 1: 'ふつう', 2: 'レア', 3: '激レア', 4: '超激レア' };
 
 /* レベルと進化を合わせた強さの倍率 */
 const powerOf = (lv, third) => (1 + RULES.levelUp * (lv - 1)) * (lv >= RULES.evoLevel ? RULES.evoBonus : 1) * (third ? RULES.thirdBonus : 1);
@@ -676,4 +674,4 @@ function bigNum(n) {
   return text;
 }
 
-if (typeof module !== 'undefined') module.exports = { ALL, makeThird, THIRD, THIRD_COST, thirdCost, GACHAS, GACHA_EVENTS, gachaEventOn, pickTypeOn, gachaRates, SPECIAL, SPECIAL_TEXT, EVENTS, EVENT_LEVELS, eventStage, TYPES, matches, UNITS, ENEMIES, CHAPTERS, STAGES, RULES, RANK, UPGRADES, upgradeCost, ITEMS, FOE_MODES, powerOf, levelCost, needsCheck, MORE_FORMS, FORM_STICKERS, maxForm, formDef, formName, formLabel, formCost, bigNum, THIRD_HP };
+if (typeof module !== 'undefined') module.exports = { ALL, makeThird, THIRD, THIRD_COST, thirdCost, GACHAS, GACHA_EVENTS, gachaEventOn, pickTypeOn, gachaRates, SPECIAL, SPECIAL_TEXT, EVENTS, EVENT_LEVELS, eventStage, TYPES, matches, UNITS, ENEMIES, CHAPTERS, STAGES, RULES, RANK, UPGRADES, upgradeCost, ITEMS, FOE_MODES, powerOf, levelCost, MORE_FORMS, FORM_STICKERS, maxForm, formDef, formName, formLabel, formCost, bigNum, THIRD_HP };

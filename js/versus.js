@@ -8,7 +8,8 @@
 
 const VERSUS = {
   baseHp: 12000,        // おたがいの拠点の体力
-  baseRate: 0.6,        // 拠点へのダメージの倍率（一撃で終わらないようにする）
+  baseRate: 0.6,        // 拠点へのダメージの倍率
+  baseMax: 3000,        // 1回の攻撃で拠点に入るダメージの上限（とても強い文具でも、一撃では終わらない）
   time: 300,            // 制限時間(秒)。過ぎたら、拠点の体力が多く残っている方の勝ち
   width: 1250,          // 戦場の広さ
   level: 5,             // 「公平」のときの全員のLv
@@ -18,11 +19,14 @@ const VERSUS = {
 };
 const VERSUS_SKY = { desk: ['#f7d9b0', '#f2b98c'], japan: ['#fbe3e6', '#f3b9c6'], future: ['#2c2f6b', '#5a4aa0'], heaven: ['#cfe8ff', '#fdf3ff'], space: ['#0d1030', '#2c2c5c'], past: ['#f4d9a0', '#d8a35c'] };
 
+/* 対戦で呼ぶ値段。対戦では設備が使えないので、高い文具も、ノートを最大にすれば呼べる値段まで下げる */
+const duelCost = def => Math.min(def.cost, RULES.ideaMax[RULES.ideaMax.length - 1]);
+
 class Seat {
-  /* side:1 は左、-1 は右 / team:{ ids:文具, levels:Lv, third:第三形態の文具 } */
+  /* side:1 は左、-1 は右 / team:{ ids:文具, levels:Lv, third:第三形態の文具, forms:第四形態より先の姿の番号 } */
   constructor(war, side, team) {
     this.war = war; this.side = side;
-    this.ids = team.ids; this.levels = team.levels; this.third = team.third || [];
+    this.ids = team.ids; this.levels = team.levels; this.third = team.third || []; this.forms = team.forms || {};
     this.idea = RULES.startIdea; this.noteLv = 0; this.cooldown = {};
     const x = side === 1 ? 300 : war.width - 300;
     this.lamp = { x, goal: x };
@@ -31,18 +35,20 @@ class Seat {
   ideaMax() { return RULES.ideaMax[this.noteLv]; }
   ideaRate() { return RULES.ideaRate[this.noteLv] * VERSUS.rate; }
   noteCost() { return RULES.noteCost[this.noteLv] || 0; }
+  costOf(def) { return duelCost(def); }
   cdOf(def) { return def.cd; }
+  formFor(id) { return this.third.includes(id) ? this.forms[id] || 2 : (this.levels[id] || 1) >= RULES.evoLevel ? 1 : 0; }
   earn(n) { this.idea = Math.min(this.ideaMax(), this.idea + n); }
   canSummon(def) {
-    return !this.war.result && this.ids.includes(def.id) && this.idea >= def.cost && !(this.cooldown[def.id] > 0) &&
+    return !this.war.result && this.ids.includes(def.id) && this.idea >= duelCost(def) && !(this.cooldown[def.id] > 0) &&
       this.war.fighters.filter(f => f.side === this.side).length < RULES.maxUnits;
   }
   summon(def) {
     if (!def || !this.canSummon(def)) return false;
-    const lv = this.levels[def.id] || 1, third = this.third.includes(def.id), w = this.war;
-    this.idea -= def.cost;
+    const lv = this.levels[def.id] || 1, form = this.formFor(def.id), w = this.war;
+    this.idea -= duelCost(def);
     this.cooldown[def.id] = def.cd;
-    w.addFighter(third ? def.third : def, this.side, this.side === 1 ? w.baseL + 25 : w.baseR - 25, powerOf(lv, third), third ? 2 : lv >= RULES.evoLevel ? 1 : 0);
+    w.addFighter(formDef(def, form), this.side, this.side === 1 ? w.baseL + 25 : w.baseR - 25, powerOf(lv, form >= 2), form);
     w.events.push({ type: 'summon', id: def.id, side: this.side });
     return true;
   }
@@ -81,7 +87,7 @@ class Seat {
 class Versus extends Battle {
   constructor(teams, theme, width) {
     super({ name: '対戦', sky: VERSUS_SKY[theme], width: width || VERSUS.width, baseHp: 1, mag: 1, tip: '', waves: [], onHalf: [] }, {}, 0, {});
-    this.halfDone = true; this.theme = theme; this.baseRate = VERSUS.baseRate;
+    this.halfDone = true; this.theme = theme; this.baseRate = VERSUS.baseRate; this.baseMax = VERSUS.baseMax;
     this.playerHp = this.playerMax = this.enemyHp = this.enemyMax = VERSUS.baseHp;
     this.seats = { 1: new Seat(this, 1, teams[0]), '-1': new Seat(this, -1, teams[1]) };
   }
@@ -97,7 +103,7 @@ class Versus extends Battle {
     for (const s of [1, -1]) this.seats[s].tick(dt);
     for (const f of this.fighters) if (f.hp > 0) this.updateFighter(f, dt);
     for (const f of this.fighters) if (f.hp <= 0) {
-      const reward = Math.round(f.def.cost * VERSUS.bounty);
+      const reward = Math.round(duelCost(f.def) * VERSUS.bounty);
       this.seats[-f.side].earn(reward);
       this.events.push({ type: 'defeat', x: f.x, side: f.side, reward, id: f.def.id });
     }
@@ -146,7 +152,7 @@ class RemoteWar {
     [this.playerHp, this.enemyHp] = p.hp;
     const old = new Map(this.fighters.map(f => [f.id, f]));
     this.fighters = p.f.map(([id, name, side, x, hp, st, t, rest, slow, stop, evo]) => {
-      const u = UNITS.find(v => v.id === name), f = old.get(id) || { id, def: evo === 2 && u ? u.third : u, side, x, age: 0, maxHp: 1, weak: 0, crack: 0, evo };
+      const u = UNITS.find(v => v.id === name), f = old.get(id) || { id, def: u && formDef(u, Math.min(evo, maxForm(u))), side, x, age: 0, maxHp: 1, weak: 0, crack: 0, evo };
       return Object.assign(f, { goal: x, hp, state: STATES[st], t, rest, slow, stop });
     }).filter(f => f.def);
     const me = this.seats[1], you = this.seats[-1];
@@ -185,7 +191,9 @@ function cleanTeam(raw, fair) {
   if (!ids.length) ids.push('pencil', 'eraser', 'scissors');
   const lv = id => fair ? VERSUS.level : Math.max(1, Math.min(RULES.maxLevel, Math.floor(Number(((raw && raw.levels) || {})[id])) || 1));
   const levels = Object.fromEntries(ids.map(id => [id, lv(id)])), third = Array.isArray(raw && raw.third) ? raw.third : [];
-  return { ids, levels, third: fair ? [] : ids.filter(id => third.includes(id) && levels[id] >= RULES.thirdLevel) };
+  const high = fair ? [] : ids.filter(id => third.includes(id) && levels[id] >= RULES.thirdLevel), forms = {};
+  for (const id of high) { const f = Math.min(maxForm(UNITS.find(u => u.id === id)), Math.floor(Number(((raw && raw.forms) || {})[id])) || 2); if (f > 2) forms[id] = f; }
+  return { ids, levels, third: high, forms };
 }
 
-if (typeof module !== 'undefined') module.exports = { VERSUS, Seat, Versus, RemoteWar, packWar, obey, cleanTeam };
+if (typeof module !== 'undefined') module.exports = { VERSUS, duelCost, Seat, Versus, RemoteWar, packWar, obey, cleanTeam };
