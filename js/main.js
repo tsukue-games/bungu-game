@@ -118,6 +118,8 @@ const isStar = u => u.drawer >= 6;                     // 限定と伝説レア�
 const gachaEventNow = () => worldGacha() || GACHA_EVENTS.find(e => e.id === save.gachaEvent) || gachaEventOn(new Date());
 /* いまガチャに出る限定キャラ（管理者モードの「全イベント」か、限定まつりで全員） */
 const limitedNow = () => UNITS.filter(u => isLimited(u) && (save.allEvents || (gachaEventNow() || {}).allLimited || u.months.includes(new Date().getMonth() + 1)));
+/* 高すぎて、設備の「ノート」を上げないと呼べない文具の、必要なLv（0 なら、いらない） */
+const deskNoteFor = cost => Math.max(0, Math.ceil((cost / RULES.ideaMax[RULES.ideaMax.length - 1] - 1) / UPGRADES.note.step));
 const noteFor = cost => RULES.ideaMax.findIndex(m => m >= cost) + 1;   // その値段を払うのに必要なノートのLv
 
 function renderPrep() {
@@ -357,7 +359,7 @@ function unitRow(u) {
     const st = evoState(u), form = formOf(u.id), power = powerOf(lv, form >= 2), ab = abilityText(defOf(u));
     row.append(el('div', '', `<strong>${nameOf(u)}　Lv${lv}</strong>${form >= 2 ? ` <span class="thirdMark">${formLabel(form)}</span>` : ''}
       <div class="aff">${affinityHtml(defOf(u))}</div>${specialHtml(u)}
-      <p>${u.note}<br>体力 ${bigNum(defOf(u).hp * power)}　攻撃 ${bigNum(defOf(u).atk * power)}　ひらめき ${u.cost}${ab ? '<br>' + ab : ''}</p>`));
+      <p>${u.note}<br>体力 ${bigNum(defOf(u).hp * power)}　攻撃 ${bigNum(defOf(u).atk * power)}　ひらめき ${u.cost}${deskNoteFor(u.cost) ? `<br>設備の「ノート」をLv${deskNoteFor(u.cost)}まで上げると呼べる（いま Lv${save.up.note}）` : ''}${ab ? '<br>' + ab : ''}</p>`));
     const acts = el('div', 'acts'), inTeam = save.team.includes(u.id), max = lv >= RULES.maxLevel;
     const t = button(inTeam ? '編成中' : '編成する', () => toggleTeam(u.id), inTeam ? 'in' : '');
     t.disabled = !inTeam && save.team.length >= RULES.teamSize;
@@ -438,7 +440,7 @@ function renderDrawer() {
   $('btnPullS').textContent = `超激レア以上確定（シール${RULES.drawerCostS}枚）`;
   $('btnPullS').disabled = pulling || save.stickers < RULES.drawerCostS;
   $('pullNote').textContent = `10連は、${RANK[G.sure]}以上が1つ必ず出ます。シールはステージのごほうびで集まります（課金はありません）。`;
-  $('rates').innerHTML = [7, 6, 4, 3, 2, 1].filter(r => rate[r]).map(r => `<tr><td><strong>${RANK[r]}</strong></td><td>${Number(rate[r].toFixed(3))}%${r === 7 ? '（10万回に1回）' : ''}${rate[r] > G.rate[r] ? ' <b class="upMark">アップ中</b>' : ''}</td><td>${r === 1 ? 'ステージで仲間になった文具' : someNames(r === 6 ? limitedNow() : UNITS.filter(u => u.drawer === r))}</td></tr>`).join('');
+  $('rates').innerHTML = [7, 6, 4, 3, 2, 1].filter(r => rate[r]).map(r => `<tr><td><strong>${RANK[r]}</strong></td><td>${Number(rate[r].toFixed(3))}%${r === 7 ? '（1体ごとに10万回に1回）' : ''}${rate[r] > G.rate[r] ? ' <b class="upMark">アップ中</b>' : ''}</td><td>${r === 1 ? 'ステージで仲間になった文具' : someNames(r === 6 ? limitedNow() : UNITS.filter(u => u.drawer === r))}</td></tr>`).join('');
 }
 /* 今月の限定キャラの紹介 */
 function limitedCard(u) {
@@ -1017,7 +1019,7 @@ function drawTags(types, x, y) {
   });
 }
 
-const AURA = { yotobari: '#a08bff', yukishiro: '#d8f3ff', hoshiochi: '#ffb347', randcut: '#ff5a6a' };
+const AURA = { yotobari: '#a08bff', yukishiro: '#d8f3ff', hoshiochi: '#ffb347', randcut: '#ff5a6a', monokeshi: '#3fd0a0' };
 function drawFighter(f) {
   const lane = (f.id * 7) % 22, y = GROUND + lane - 4, boss = f.def.boss, s = boss ? 1.25 : f.evo > 2 ? 1.16 + (f.evo - 2) * 0.03 : [1, 1.08, 1.16][f.evo] || 1;
   let x = f.x, rot = 0, bob = 0, frame = 0;

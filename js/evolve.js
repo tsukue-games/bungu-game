@@ -47,7 +47,7 @@ function renderEvolve() {
   if (top > 2) for (let i = 0; i <= top; i++) { const s = el('div', i === now ? 'now' : i < now ? 'past' : ''); s.append(icon(u.id, i), el('small', '', i + 1)); s.title = formName(u, i); steps.append(s); }
   const ok = (yes, text) => `<li class="${yes ? 'ok' : ''}">${yes ? '✓' : '・'} ${text}</li>`;
   main.replaceChildren(forms, ...(top > 2 ? [steps] : []),
-    el('div', 'gains', `<h3>${formLabel(next)}で強くなるところ</h3><ul>${next === 2 ? `<li>体力と攻撃が${RULES.thirdBonus}倍</li>` : ''}${formDef(u, next).gains.map(x => `<li>${x}</li>`).join('')}</ul>`),
+    el('div', 'gains', `<h3>${formLabel(next)}で強くなるところ</h3><ul>${next === 2 && !u.third.bigHp ? `<li>体力と攻撃が${RULES.thirdBonus}倍</li>` : ''}${formDef(u, next).gains.map(x => `<li>${x}</li>`).join('')}</ul>`),
     el('div', 'needs', st === 'done' ? `<h3>${formLabel(top)}に進化ずみ！</h3><p>いちばん強い姿です。戦いにも、この姿で出ます。</p>` : `<h3>進化に必要なもの</h3><ul>${ok(lv >= RULES.thirdLevel, `Lv${RULES.thirdLevel}（いま Lv${lv}）`)}${ok(save.medals >= cost.medal, `はなまるメダル ${cost.medal}枚（いま ${save.medals}枚）`)}${cost.gold ? ok(save.gold >= cost.gold, `金のメダル ${cost.gold}枚（いま ${save.gold}枚）`) : ''}${cost.sticker ? ok(save.stickers >= cost.sticker, `シール ${cost.sticker}枚（いま ${save.stickers}枚）`) : ''}</ul>`));
   if (st !== 'done') {
     const b = button('進化', () => doEvolve(u), 'primary evoGo');

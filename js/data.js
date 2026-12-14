@@ -82,7 +82,9 @@ const UNITS = [
   { id: 'yukishiro', name: '白銀の彫刻刀 ユキシロ', evo: '白銀の大彫刻刀 ユキシロ', cost: 2400, hp: 6500, atk: 650, range: 120, speed: 120, interval: 0.8, windup: 0.15, kb: 2, cd: 65, drawer: 6, months: [1, 4, 7, 10], area: true, crit: 0.35, revive: true, fx: 'slash', note: '雪のように白い刃。目にも止まらぬ速さで彫りつづけ、倒れても一度だけよみがえる。' },
   { id: 'hoshiochi', name: '流星の文鎮 ホシオチ', evo: '流星の大文鎮 ホシオチ', cost: 2500, hp: 15000, atk: 1200, range: 170, speed: 30, interval: 3, windup: 0.6, kb: 0, cd: 80, drawer: 6, months: [2, 5, 8, 11], area: true, push: 0.6, bossKill: 1.5, fx: 'boom', shout: '星おとし', note: '空から落ちてきた石の文鎮。一歩も引かず、すべての属性の攻撃を半分に受ける。' },
 
-  /* 伝説レア：どのひきだしからも、10万回に1回だけ出る。攻撃はけたちがいだが、体力は黄金えんぴつ王と同じ */
+  /* 伝説レア：どのひきだしからも、1体ごとに10万回に1回だけ出る。
+     randcut は攻撃が、monokeshi は体力が、けたちがい。monokeshi の攻撃は「けしごむ番」と同じ */
+  { id: 'monokeshi', name: '絶対防壁！モノ消しゴム！', evo: '超絶対防壁！モノ消しゴム！', cost: 3500, hp: 5e8, atk: 6, range: 60, speed: 42, interval: 1.2, windup: 0.3, kb: 0, cd: 90, drawer: 7, note: 'けたちがいの体力で、すべてのよごれをせき止める伝説の壁。一歩も後ずさりしない。攻撃は「けしごむ番」と同じ。' },
   { id: 'randcut', name: '特攻！ランドセルカッター！', evo: '大特攻！ランドセルカッター！', cost: 2400, hp: 1750, atk: 3000, range: 150, speed: 150, interval: 2, windup: 0.3, kb: 2, cd: 60, drawer: 7, area: true, lastCut: 5, fx: 'cutter', shout: 'ランドセルカッター', note: '背中のランドセルから、光る刃を広げて飛びこむ伝説の文具。はじめの体力は黄金えんぴつ王と同じ。進化を重ねて、第十形態まで強くなる。' },
 
   /* イベントのごほうびキャラ（ガチャからは出ない） */
@@ -128,7 +130,7 @@ const AFFINITY = {
   yotobari: { strong: ALL },
   yukishiro:{ strong: ['dust', 'paper', 'fluff'] },
   hoshiochi:{ strong: ['rubber', 'hard'], guard: ALL },
-  randcut: { strong: ALL },
+  randcut: { strong: ALL }, monokeshi: { guard: ALL },
   sakura: { strong: ['fluff'] },
   kabuto: { strong: ['paper'], guard: ['hard'] },
   uchiwa: { strong: ['wet', 'dust'] },
@@ -243,6 +245,7 @@ const THIRD = {
   yukishiro: ['絶対零度 ユキシロ・極', { crit: 0.5, slow: 2 }],
   hoshiochi: ['銀河の核 ホシオチ・極', { stop: 1, bossKill: 2 }],
   randcut: ['伝説神！ランドセルカッター！', { crit: 0.3, reach: 40, lastCut: 4 }],   // 第四形態から先は、下の MORE_FORMS
+  monokeshi: ['神域絶対防壁！モノ消しゴム！', {}],        // 体力は、下の THIRD_HP
   sakura: ['千年ざくらのスタンプ姫神', { heal: 0.09, slow: 1.5 }],
   kabuto: ['無敵のおりがみ兜', { push: 0.4, guard: ['rubber'] }],
   uchiwa: ['台風うちわ大明神', { push: 0.7, strong: ['rubber'] }],
@@ -592,11 +595,11 @@ function eventStage(ev, d) {
 
 /* ガチャのランク。上のランクほど値段が高く、良い文具が出やすい
    cost:1回のシール / cost10:10連のシール / sure:10連で必ず1つ出るレア度
-   rate:出やすさ(%) 1=ふつう 2=レア 3=激レア 4=超激レア 6=限定 7=伝説レア（合計は100。0.001% は10万回に1回） */
+   rate:出やすさ(%) 1=ふつう 2=レア 3=激レア 4=超激レア 6=限定 7=伝説レア（合計は100。0.002% は、2体それぞれが10万回に1回） */
 const GACHAS = [
-  { id: 'copper', name: '銅のひきだし', cost: 10,  cost10: 90,  sure: 2, rate: { 1: 55.999, 2: 30, 3: 10, 4: 3, 6: 1, 7: 0.001 }, note: 'シールが少なくても引ける。今いる文具のレベル上げにも。' },
-  { id: 'silver', name: '銀のひきだし', cost: 30,  cost10: 270, sure: 3, rate: { 2: 50.999, 3: 35, 4: 11, 6: 3, 7: 0.001 }, note: 'レア以上しか出ない。仲間を増やしたいときに。' },
-  { id: 'gold',   name: '金のひきだし', cost: 100, cost10: 900, sure: 4, rate: { 3: 54.999, 4: 35, 6: 10, 7: 0.001 }, note: '激レア以上しか出ない。強い文具をねらうときに。' }
+  { id: 'copper', name: '銅のひきだし', cost: 10,  cost10: 90,  sure: 2, rate: { 1: 55.998, 2: 30, 3: 10, 4: 3, 6: 1, 7: 0.002 }, note: 'シールが少なくても引ける。今いる文具のレベル上げにも。' },
+  { id: 'silver', name: '銀のひきだし', cost: 30,  cost10: 270, sure: 3, rate: { 2: 50.998, 3: 35, 4: 11, 6: 3, 7: 0.002 }, note: 'レア以上しか出ない。仲間を増やしたいときに。' },
+  { id: 'gold',   name: '金のひきだし', cost: 100, cost10: 900, sure: 4, rate: { 3: 54.998, 4: 35, 6: 10, 7: 0.002 }, note: '激レア以上しか出ない。強い文具をねらうときに。' }
 ];
 /* ガチャのイベント。上から順に見て、今日の日付に合う最初の1つが開かれる
    month:その月だけ（無ければ毎月） / from〜to:日 / up:確率の倍率 / allLimited:限定キャラが全員出る
@@ -647,6 +650,13 @@ for (const id in MORE_FORMS) {
       gains: [`体力が${bigNum(before.hp * top)} → ${bigNum(hp)}`, `攻撃が${bigNum(before.atk * top)} → ${bigNum(atk)}`, ...(more.lastCut ? [`最後のボスを${more.lastCut}発で倒す`] : [])] });
   }
 }
+/* 第三形態の体力を、1.4倍ではなく、決まった値（Lv10のとき）にする文具。モノ消しゴムは、ランドセルカッターの最終形態の10倍 */
+const THIRD_HP = { monokeshi: MORE_FORMS.randcut[MORE_FORMS.randcut.length - 1][1] * 10 };
+for (const id in THIRD_HP) {
+  const u = UNITS.find(x => x.id === id), top = powerOf(RULES.maxLevel, true);
+  u.third.hp = THIRD_HP[id] / top; u.third.bigHp = true;
+  u.third.gains.unshift(`体力が${bigNum(THIRD_HP[id])}になる`, `攻撃が${RULES.thirdBonus}倍`);
+}
 /* 姿の番号：0=はじめの姿 1=第二形態 2=第三形態 3=第四形態 … 9=第十形態 */
 const maxForm = u => u.forms ? u.forms.length - 1 : 2;
 const formDef = (u, f) => f < 2 ? u : u.forms ? u.forms[f] : u.third;
@@ -663,4 +673,4 @@ function bigNum(n) {
   return text;
 }
 
-if (typeof module !== 'undefined') module.exports = { ALL, makeThird, THIRD, THIRD_COST, thirdCost, GACHAS, GACHA_EVENTS, gachaEventOn, pickTypeOn, gachaRates, SPECIAL, SPECIAL_TEXT, EVENTS, EVENT_LEVELS, eventStage, TYPES, matches, UNITS, ENEMIES, CHAPTERS, STAGES, RULES, RANK, UPGRADES, upgradeCost, ITEMS, FOE_MODES, powerOf, levelCost, needsCheck, MORE_FORMS, FORM_STICKERS, maxForm, formDef, formName, formLabel, formCost, bigNum };
+if (typeof module !== 'undefined') module.exports = { ALL, makeThird, THIRD, THIRD_COST, thirdCost, GACHAS, GACHA_EVENTS, gachaEventOn, pickTypeOn, gachaRates, SPECIAL, SPECIAL_TEXT, EVENTS, EVENT_LEVELS, eventStage, TYPES, matches, UNITS, ENEMIES, CHAPTERS, STAGES, RULES, RANK, UPGRADES, upgradeCost, ITEMS, FOE_MODES, powerOf, levelCost, needsCheck, MORE_FORMS, FORM_STICKERS, maxForm, formDef, formName, formLabel, formCost, bigNum, THIRD_HP };
