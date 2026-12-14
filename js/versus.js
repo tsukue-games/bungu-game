@@ -36,7 +36,7 @@ class Seat {
   ideaRate() { return RULES.ideaRate[this.noteLv] * VERSUS.rate; }
   noteCost() { return RULES.noteCost[this.noteLv] || 0; }
   costOf(def) { return duelCost(def); }
-  cdOf(def) { return def.cd; }
+  cdOf(def) { return formDef(def, this.formFor(def.id)).cd; }
   formFor(id) { return this.third.includes(id) ? this.forms[id] || 2 : (this.levels[id] || 1) >= RULES.evoLevel ? 1 : 0; }
   earn(n) { this.idea = Math.min(this.ideaMax(), this.idea + n); }
   canSummon(def) {
@@ -47,7 +47,7 @@ class Seat {
     if (!def || !this.canSummon(def)) return false;
     const lv = this.levels[def.id] || 1, form = this.formFor(def.id), w = this.war;
     this.idea -= duelCost(def);
-    this.cooldown[def.id] = def.cd;
+    this.cooldown[def.id] = this.cdOf(def);
     w.addFighter(formDef(def, form), this.side, this.side === 1 ? w.baseL + 25 : w.baseR - 25, powerOf(lv, form >= 2), form);
     w.events.push({ type: 'summon', id: def.id, side: this.side });
     return true;

@@ -11,6 +11,7 @@ class Battle {
     this.foe = (opts && opts.foe) || 1;
     this.foeMag = stage.mag * this.foe;
     this.itemCd = 0;
+    this.godCd = 0;                           // 「破壊の神」に次に頼めるまでの秒数
     this.robot = null;                        // 自動そうさ { on, team, t }
     this.third = (opts && opts.third) || [];  // 第三形態になっている文具
     this.forms = (opts && opts.forms) || {};  // 第四形態より先に進んだ文具の、姿の番号
@@ -46,7 +47,9 @@ class Battle {
   ideaRate() { return RULES.ideaRate[this.noteLv] * (1 + UPGRADES.rate.step * this.up.rate); }
   noteCost() { return Math.round((RULES.noteCost[this.noteLv] || 0) * (1 - UPGRADES.note.sub * this.up.note)); }  // 0 なら最大Lv
   costOf(def) { return def.cost; }
-  cdOf(def) { return def.cd * (1 - UPGRADES.cook.step * this.up.cook); }
+  /* 呼んだときの姿の番号と、もう一度呼べるまでの秒数（姿によって変わる文具がある） */
+  formFor(id) { return this.third.includes(id) ? Math.max(2, Math.min(maxForm(UNITS.find(u => u.id === id)), this.forms[id] || 2)) : (this.levels[id] || 1) >= RULES.evoLevel ? 1 : 0; }
+  cdOf(def) { return formDef(def, this.formFor(def.id)).cd * (1 - UPGRADES.cook.step * this.up.cook); }
   weightCd() { return RULES.weightCd * (1 - UPGRADES.weight.sub * this.up.weight); }
   weightAtk() { return RULES.weightAtk * this.stage.mag * (1 + UPGRADES.weight.step * this.up.weight); }
 
@@ -116,6 +119,18 @@ class Battle {
     this.events.push({ type: 'item', id });
     return true;
   }
+  /* 破壊の神：left〜right（画面に見えている範囲）にいる敵全員に、決まったダメージを与える。
+     砦には当たらない。当たった数を返す（0 なら何も起きていない） */
+  godStrike(left, right) {
+    if (this.result || this.looking() || this.godCd > 0) return 0;
+    const foes = this.fighters.filter(f => f.side === -1 && f.hp > 0 && f.x >= left && f.x <= right);
+    if (!foes.length) return 0;
+    const xs = foes.map(f => f.x);
+    for (const f of foes) this.damage(f, GOD.damage);
+    this.godCd = GOD.cd;
+    this.events.push({ type: 'god', xs });
+    return foes.length;
+  }
   heal(f, rate) {
     if (f.hp <= 0 || f.hp >= f.maxHp) return;
     f.hp = Math.min(f.maxHp, f.hp + f.maxHp * rate);
@@ -145,6 +160,7 @@ class Battle {
     this.time += dt;
     this.earn(this.ideaRate() * dt);
     this.itemCd = Math.max(0, this.itemCd - dt);
+    this.godCd = Math.max(0, this.godCd - dt);
     const fast = this.buff.cook > 0 ? 3 : 1;
     for (const k in this.buff) this.buff[k] = Math.max(0, this.buff[k] - dt);
     for (const id in this.cooldown) this.cooldown[id] = Math.max(0, this.cooldown[id] - dt * fast);
@@ -427,7 +443,7 @@ function autoPlay(b, seat, team, side) {
 function openDrawer(owned, levels, rnd, opt) {
   const { rate = GACHAS[0].rate, least = 1, limited = [], pick } = opt || {};
   let roll = rnd() * 100, rank = Math.min(...Object.keys(rate));
-  for (const r of [8, 7, 6, 4, 3, 2]) if (rate[r]) { if (roll < rate[r]) { rank = r; break; } roll -= rate[r]; }
+  for (const r of [7, 6, 4, 3, 2]) if (rate[r]) { if (roll < rate[r]) { rank = r; break; } roll -= rate[r]; }
   rank = least === 6 ? 6 : Math.max(rank, least);       // 限定確定のときは、選んだ限定キャラだけ
   const ok = u => (levels[u.id] || 1) < RULES.maxLevel || !owned.includes(u.id);
   const pool = r => UNITS.filter(u => (r === 1 ? !u.drawer && !u.event && owned.includes(u.id) : u.drawer === r) && (!u.months || limited.includes(u.id)) && ok(u));

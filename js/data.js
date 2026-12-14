@@ -24,7 +24,7 @@ const TYPES = {
    fx:攻撃の見た目（shot=弾 beam=光線 boom=爆発）
    crit:大当たり(2倍)の確率 / coin:倒したときのひらめきの倍率
    unlock:このステージ数をクリアすると仲間になる（0 は最初から）
-   drawer:ひきだしから出る文具。2=レア 3=激レア 4=超激レア 6=限定 7=伝説レア 8=秘伝レア（金のひきだしだけ）
+   drawer:ひきだしから出る文具。2=レア 3=激レア 4=超激レア 6=限定 7=伝説レア 8=秘伝レア（ガチャには出ない）
    lastCut:章の最後のボスを、この回数の攻撃で倒す
    months:限定キャラが、ガチャに出る月
    evo:Lv5で進化した、第二形態の名前（第三形態は、下の THIRD にある） */
@@ -250,7 +250,7 @@ const THIRD = {
   hoshiochi: ['銀河の核 ホシオチ・極', { stop: 1, bossKill: 2 }],
   randcut: ['伝説神！ランドセルカッター！', { crit: 0.3, reach: 40, lastCut: 4 }],   // 第四形態から先は、下の MORE_FORMS
   santafude: ['聖夜神！サンタふでばこ！', { stop: 2.5, heal: 0.3, coin: 4, lastCut: 3, reach: 60 }],
-  sumiryu: ['天翔ける墨龍神 スミリュウ', { crit: 0.5, stop: 2, reach: 80 }],
+  sumiryu: ['天翔ける墨龍神 スミリュウ', { crit: 0.5, stop: 2, reach: 80, cd: 6 }],   // 攻撃は、下の THIRD_ATK。cd はもう一度呼べるまでの秒数
   monokeshi: ['神域絶対防壁！モノ消しゴム！', {}],        // 体力は、下の THIRD_HP
   sakura: ['千年ざくらのスタンプ姫神', { heal: 0.09, slow: 1.5 }],
   kabuto: ['無敵のおりがみ兜', { push: 0.4, guard: ['rubber'] }],
@@ -274,7 +274,7 @@ function makeThird(u, [name, up]) {
   if (strong.length) gains.push(strong.map(t => TYPES[t].name).join('・') + 'も「とくい」になる');
   if (guard.length) gains.push(guard.map(t => TYPES[t].name).join('・') + 'も「ガード」できる');
   const say = { area: () => '範囲攻撃になる', slow: v => `敵を${v}秒おそくする`, stop: v => `敵を${v}秒止める`, push: v => `${rate(v)}の確率で押し返す`, crit: v => `${rate(v)}の確率で2倍の大当たり`,
-    coin: v => `倒すと、ひらめき${v}倍`, heal: v => `攻撃のたびに味方を${rate(v)}回復`, revive: () => '一度だけ復活する', bossKill: v => `ボスにダメージ${v}倍`, lastCut: v => `最後のボスを${v}発で倒す` };
+    coin: v => `倒すと、ひらめき${v}倍`, heal: v => `攻撃のたびに味方を${rate(v)}回復`, revive: () => '一度だけ復活する', bossKill: v => `ボスにダメージ${v}倍`, lastCut: v => `最後のボスを${v}発で倒す`, cd: v => `もう一度呼べるまでが${v}秒になる（元は${u.cd}秒）` };
   for (const k in rest) gains.push(say[k](rest[k]));
   d.gains = gains; u.third = d;
 }
@@ -332,6 +332,10 @@ const ENEMIES = {
 };
 
 /* 章。theme は背景の種類（sprites ではなく main.js が描く） */
+/* 限定キャラ「破壊の神」。編成には入らず、戦闘中の空にいる。ガチャには出ない。
+   stage: このステージをクリアすると仲間になる / cost: 1回に払うシール / damage: 画面の中の敵に入るダメージ / cd: 次に押せるまでの秒数 */
+const GOD = { id: 'hakaishin', name: '破壊の神', stage: 10, cost: 50, damage: 200000, cd: 1.5, key: 'H', note: '要らない紙も、よごれも、すべて粉みじんにするシュレッダーの神さま。雲に乗って、空から戦いを見ている。' };
+
 const CHAPTERS = [
   { name: '第1章　机の上',     theme: 'desk',  color: '#1f6b5a' },
   { name: '第2章　床の大平原', theme: 'floor', color: '#9a6238' },
@@ -598,12 +602,11 @@ function eventStage(ev, d) {
 
 /* ガチャのランク。上のランクほど値段が高く、良い文具が出やすい
    cost:1回のシール / cost10:10連のシール / sure:10連で必ず1つ出るレア度
-   rate:出やすさ(%) 1=ふつう 2=レア 3=激レア 4=超激レア 6=限定 7=伝説レア 8=秘伝レア（合計は100。0.002% は、2体それぞれが10万回に1回。SECRET は30万回に1回） */
-const SECRET = 100 / 300000;
+   rate:出やすさ(%) 1=ふつう 2=レア 3=激レア 4=超激レア 6=限定 7=伝説レア（合計は100。0.002% は、2体それぞれが10万回に1回。秘伝レアはガチャには出ない） */
 const GACHAS = [
   { id: 'copper', name: '銅のひきだし', cost: 10,  cost10: 90,  sure: 2, rate: { 1: 55.998, 2: 30, 3: 10, 4: 3, 6: 1, 7: 0.002 }, note: 'シールが少なくても引ける。今いる文具のレベル上げにも。' },
   { id: 'silver', name: '銀のひきだし', cost: 30,  cost10: 270, sure: 3, rate: { 2: 50.998, 3: 35, 4: 11, 6: 3, 7: 0.002 }, note: 'レア以上しか出ない。仲間を増やしたいときに。' },
-  { id: 'gold',   name: '金のひきだし', cost: 100, cost10: 900, sure: 4, rate: { 3: 54.998 - SECRET, 4: 35, 6: 10, 7: 0.002, 8: SECRET }, note: '激レア以上しか出ない。秘伝レアが出るのは、ここだけ！' }
+  { id: 'gold',   name: '金のひきだし', cost: 100, cost10: 900, sure: 4, rate: { 3: 54.998, 4: 35, 6: 10, 7: 0.002 }, note: '激レア以上しか出ない。超激レアや限定をねらうなら、ここ。' }
 ];
 /* ガチャのイベント。上から順に見て、今日の日付に合う最初の1つが開かれる
    month:その月だけ（無ければ毎月） / from〜to:日 / up:確率の倍率 / allLimited:限定キャラが全員出る
@@ -665,6 +668,13 @@ for (const id in THIRD_HP) {
   u.third.hp = THIRD_HP[id] / top; u.third.bigHp = true;
   u.third.gains.unshift(`体力が${bigNum(THIRD_HP[id])}になる`, `攻撃が${RULES.thirdBonus}倍`);
 }
+/* 第三形態の攻撃を、決まった値（Lv10のとき）にする文具 */
+const THIRD_ATK = { sumiryu: 1e7 };
+for (const id in THIRD_ATK) {
+  const u = UNITS.find(x => x.id === id), top = powerOf(RULES.maxLevel, true);
+  u.third.atk = THIRD_ATK[id] / top; u.third.bigHp = true;
+  u.third.gains.unshift(`攻撃が${bigNum(THIRD_ATK[id])}になる`, `体力が${RULES.thirdBonus}倍`);
+}
 /* 姿の番号：0=はじめの姿 1=第二形態 2=第三形態 3=第四形態 … 9=第十形態 */
 const maxForm = u => u.forms ? u.forms.length - 1 : 2;
 const formDef = (u, f) => f < 2 ? u : u.forms ? u.forms[f] : u.third;
@@ -681,4 +691,4 @@ function bigNum(n) {
   return text;
 }
 
-if (typeof module !== 'undefined') module.exports = { ALL, makeThird, THIRD, THIRD_COST, thirdCost, GACHAS, GACHA_EVENTS, gachaEventOn, pickTypeOn, gachaRates, SPECIAL, SPECIAL_TEXT, EVENTS, EVENT_LEVELS, eventStage, TYPES, matches, UNITS, ENEMIES, CHAPTERS, STAGES, RULES, RANK, UPGRADES, upgradeCost, ITEMS, FOE_MODES, powerOf, levelCost, MORE_FORMS, FORM_STICKERS, maxForm, formDef, formName, formLabel, formCost, bigNum, THIRD_HP };
+if (typeof module !== 'undefined') module.exports = { ALL, makeThird, THIRD, THIRD_COST, thirdCost, GACHAS, GACHA_EVENTS, gachaEventOn, pickTypeOn, gachaRates, SPECIAL, SPECIAL_TEXT, EVENTS, EVENT_LEVELS, eventStage, TYPES, matches, UNITS, ENEMIES, CHAPTERS, STAGES, RULES, RANK, UPGRADES, upgradeCost, ITEMS, FOE_MODES, powerOf, levelCost, MORE_FORMS, FORM_STICKERS, maxForm, formDef, formName, formLabel, formCost, bigNum, THIRD_HP, THIRD_ATK };
