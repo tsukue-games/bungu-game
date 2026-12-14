@@ -22,6 +22,7 @@
     <button id="btnNew" class="primary">はじめての人（新しく作る）</button>
     <button id="btnLeave" hidden>ほかの人に代わる</button>
     <button id="titleSave" class="saveBtn" hidden>セーブ・ロード</button>
+    <button class="feedBtn" hidden>フィードバックを送る</button>
     <button id="titleAdmin" class="adminBtn" hidden>管理者モード</button>
   </div>
   <p id="myNo" class="note"></p>
@@ -41,6 +42,7 @@
     <p>シール <b id="stickers">0</b> 枚</p>
     <button class="musicBtn"></button>
     <button class="saveBtn">セーブ</button>
+    <button class="feedBtn" hidden>フィードバック</button>
     <button class="adminBtn" hidden>管理者</button>
     <button id="btnJudge" hidden>審査</button>
     <button id="btnBoss" hidden>運営</button>
@@ -232,6 +234,8 @@
 <dialog id="boss" aria-labelledby="bossTitle">
   <header><h2 id="bossTitle">運営</h2><button id="bossClose" class="primary">閉じる</button></header>
   <p id="bossMsg" role="status"></p>
+  <h3>とどいたフィードバック <small id="feedNew"></small></h3>
+  <div id="feedList"></div>
   <h3>全員にイベントを起こす</h3>
   <p id="worldNow" class="note"></p>
   <div class="worldForm">
@@ -255,8 +259,22 @@
 <dialog id="judge" aria-labelledby="judgeTitle">
   <header><h2 id="judgeTitle">最後のボスの審査</h2><button id="judgeClose" class="primary">閉じる</button></header>
   <p id="judgeMsg" role="status"></p>
+  <p class="note">審査とは、戦いの記録を見て「合格」か「やり直し」を決めることです。合格にすると、その人はごほうびをもらって次の章へ進めます。</p>
   <p id="judgeRange" class="note"></p>
   <div id="judgeList"></div>
+</dialog>
+<!-- フィードバックを送る画面 -->
+<dialog id="feedback" aria-labelledby="feedTitle">
+  <header><h2 id="feedTitle">フィードバック</h2><button id="feedClose">閉じる</button></header>
+  <p class="note">こまったこと、こうしてほしいこと、感想を、運営の人に送れます。ほかの人には見えません。</p>
+  <form id="feedForm">
+    <label>種類<select id="feedKind"></select></label>
+    <label>文<textarea id="feedText" rows="5" placeholder="例：3章のボスがとても強いです"></textarea></label>
+    <p id="feedCount" class="note"></p>
+    <p class="note">名前・住所・電話番号・パスワードは書かないでください。あなたの番号（No.）がいっしょに届きます。</p>
+    <button id="feedGo" class="primary">送る</button>
+    <p id="feedMsg" role="status"></p>
+  </form>
 </dialog>
 <p id="notice" role="status" hidden></p>
 
@@ -273,6 +291,7 @@
 <script src="js/duel.js"></script>
 <script src="js/judge.js"></script>
 <script src="js/boss.js"></script>
+<script src="js/feedback.js"></script>
 <script src="js/account.js"></script>
 </body>
 </html>
