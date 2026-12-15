@@ -5,10 +5,11 @@
    ===================================================================== */
 
 class Battle {
-  /* opts.up:設備のLv / opts.foe:敵を強くする倍率（管理者モード） */
+  /* opts.up:設備のLv / opts.foe:敵を強くする倍率（むずかしい） / opts.bossHp:ボスの体力の倍率 */
   constructor(stage, levels, stageNo, opts) {
     this.up = Object.assign({ rate: 0, cook: 0, note: 0, weight: 0 }, opts && opts.up);
     this.foe = (opts && opts.foe) || 1;
+    this.bossHp = (opts && opts.bossHp) || 1;
     this.foeMag = stage.mag * this.foe;
     this.itemCd = 0;
     this.godCd = 0;                           // 「破壊の神」に次に頼めるまでの秒数
@@ -199,7 +200,9 @@ class Battle {
         this.addFighter(ENEMIES[w.e], -1, this.baseR - 25, this.foeMag);
       }
     }
-    if (!this.halfDone && this.enemyHp <= this.enemyMax / 2) {
+    // 砦の体力が半分を切るか、味方が砦の近くまで来たら、ボス（待ち伏せの敵）が出る
+    const near = this.stage.onHalf.length && this.fighters.some(f => f.side === 1 && f.hp > 0 && f.x >= this.baseR - RULES.bossNear);
+    if (!this.halfDone && (this.enemyHp <= this.enemyMax / 2 || near)) {
       this.halfDone = true;
       this.stage.onHalf.forEach((e, i) => {
         this.addFighter(ENEMIES[e], -1, this.baseR - 25 - i * 14, this.foeMag);
@@ -239,9 +242,10 @@ class Battle {
 
   /* evo：姿の番号。0=はじめの姿 1=第二形態 2=第三形態 … */
   addFighter(def, side, x, mag, evo) {
+    const hp = def.hp * mag * (side === -1 && def.boss ? this.bossHp : 1);
     this.fighters.push({
       id: this.nextId++, def, side, x, evo: evo || 0,
-      hp: def.hp * mag, maxHp: def.hp * mag, atk: def.atk * mag,
+      hp, maxHp: hp, atk: def.atk * mag,
       state: 'walk',      // walk:進む  windup:ふりかぶる  wait:次の攻撃待ち  knock:後ずさり
       t: 0, rest: 0, slow: 0, stop: 0, weak: 0, crack: 0, kbLeft: def.kb, age: 0, coin: 1
     });

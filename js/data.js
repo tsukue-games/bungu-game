@@ -366,7 +366,7 @@ const CHAPTERS = [
 /* ステージ（5つで1章）
    width:戦場の広さ / baseHp:砦の体力 / mag:敵の体力と攻撃の倍率 / reward:初回のシール
    waves: from秒に最初の1体、その後 every秒ごとに出る。max は出る数の上限。
-   onHalf: 敵の拠点の体力が半分を切ったときに出る敵。 */
+   onHalf: 敵の拠点の体力が半分を切るか、味方が拠点の近く（RULES.bossNear）まで来たときに出る敵。 */
 const w = (e, from, every, max) => ({ e, from, every, max });
 const STAGES = [
   { name: 'ゆうがたの落書き帳', sky: ['#f7d9b0', '#f2b98c'], width: 1300, baseHp: 500, mag: 1.0, reward: 10,
@@ -382,7 +382,7 @@ const STAGES = [
     tip: '遠くから撃つ「はがれふせん」には、ぶんちんを落とそう。',
     waves: [w('dust', 2, 5), w('stain', 10, 10), w('band', 22, 14), w('crumple', 30, 25), w('sticky', 40, 22)], onHalf: ['sticky', 'crumple', 'band'] },
   { name: '午前二時のコーヒー', sky: ['#3c4270', '#262a4d'], width: 1700, baseHp: 2200, mag: 1.3, reward: 20,
-    tip: '砦を半分けずると大将が登場。ひらめきをためておこう。',
+    tip: '砦に近づくか、砦を半分けずると大将が登場。ひらめきをためておこう。',
     waves: [w('dust', 2, 5), w('stain', 9, 10), w('band', 20, 14), w('crumple', 26, 22), w('sticky', 36, 20)], onHalf: ['ring', 'stain', 'stain'] },
 
   { name: 'いすの足の森', sky: ['#f3e3c3', '#e0bd8e'], width: 1600, baseHp: 2600, mag: 1.5, reward: 14,
@@ -586,6 +586,9 @@ const RULES = {
   sniperEvery: 7, sniperAtk: 0.9,            // スナイパーが撃つ間隔(秒)と、ぶんちんとくらべた威力
   itemCd: 6, itemTime: 15, itemMax: 99,      // アイテムの再使用秒数・効く秒数・持てる数
   pickRate: 0.7,                             // 属性ピックアップ中、超激レアがその属性の文具になる確率
+  hardFoe: 2,                                // 敵の強さ「むずかしい」。全員の敵の体力・攻撃・砦の体力の倍率（2人対戦は別）
+  bossHp: 2,                                 // ボスの体力は、さらにこの倍率
+  bossNear: 300,                             // 味方が敵の砦にここまで近づくと、ボス（待ち伏せの敵）が出てくる
   adminPass: '4444'                          // 管理者モードのパスワード
 };
 

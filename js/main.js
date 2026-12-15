@@ -43,7 +43,7 @@ function cleanSave(raw) {
   for (const id of s.third) { const f = num((raw.forms || {})[id], maxForm(unitOf(id))); if (f > 2) s.forms[id] = f; }
   for (const k in UPGRADES) s.up[k] = num((raw.up || {})[k], RULES.maxUpgrade);
   if (raw.items) for (const i of ITEMS) if (i.id in raw.items) s.items[i.id] = num(raw.items[i.id], RULES.itemMax);   // 新しく増えたアイテムは1つもらえる
-  if (FOE_MODES.some(m => m.mag === raw.foe)) s.foe = raw.foe;
+  // 敵の強さは、もう選べない（全員「むずかしい」。RULES.hardFoe）。前に選んでいた倍率は使わない
   s.allEvents = raw.allEvents === true;
   if (GACHA_EVENTS.some(e => e.id === raw.gachaEvent)) s.gachaEvent = raw.gachaEvent;
   return s;
@@ -723,11 +723,6 @@ function adminDo(message, work) {
   markFoe(); Sound.play('note');
   $('adminMsg').textContent = message + '（シール ' + save.stickers + '枚）';
 }
-$('foeModes').append(...FOE_MODES.map(m => {
-  const b = button(`${m.name} ${m.mag}倍`, () => adminDo(`敵の強さを「${m.name}（${m.mag}倍）」にしました`, () => { save.foe = m.mag; }));
-  b.dataset.foe = m.mag;
-  return b;
-}));
 $('gachaModes').append(...[{ id: '', name: '日付どおり' }, ...GACHA_EVENTS].map(e => {
   const b = button(e.name, () => adminDo(`ガチャのイベントを「${e.name}」にしました`, () => { save.gachaEvent = e.id; }));
   b.dataset.gacha = e.id;
@@ -768,6 +763,29 @@ $('clearGo').onclick = () => {
   const text = !has ? `「${u.name}」が仲間になりました` : !L.up ? `${nameOf(u)}は、もう仲間です（Lvを上げるときは「ふつう」か「むずかしい」）` : full ? `${nameOf(u)}は、もう最大Lvです` : `${nameOf(u)}のLvが${L.up}上がりました`;
   adminDo(`${ev.name}の「${L.name}」をクリアにしました。${text}`, () => { if (!has) joinUnit(u.id); else if (L.up) save.levels[u.id] = Math.min(RULES.maxLevel, levelOf(u.id) + L.up); });
 };
+/* キャラと形態を選ぶ。形態はLvとつながっているので、選んだ形態に合うLvにする（0:はじめの姿 Lv1〜4 / 1:第二形態 Lv5〜 / 2〜:第三形態から先 Lv10） */
+const PICK_ORDER = [8, 7, 6, 5, 4, 3, 2, 1];
+$('pickUnit').replaceChildren(...[...UNITS].sort((a, b) => PICK_ORDER.indexOf(rankOf(a)) - PICK_ORDER.indexOf(rankOf(b))).map(u => clearOption(u.id, `${RANK[rankOf(u)]}：${u.name}`)));
+function fillPickForm() {
+  const u = unitOf($('pickUnit').value);
+  $('pickForm').replaceChildren(...Array.from({ length: maxForm(u) + 1 }, (_, f) => clearOption(f, `${formLabel(f)}：${formName(u, f)}`)));
+  $('pickForm').value = save.owned.includes(u.id) ? formOf(u.id) : maxForm(u);
+}
+$('pickUnit').onchange = fillPickForm; fillPickForm();
+$('pickGo').onclick = () => {
+  const u = unitOf($('pickUnit').value), f = Number($('pickForm').value);
+  if (!u || !(f >= 0 && f <= maxForm(u))) return;
+  adminDo(`「${formName(u, f)}」（${formLabel(f)}）にしました`, () => {
+    if (!save.owned.includes(u.id)) joinUnit(u.id);
+    const lv = levelOf(u.id);
+    save.third = save.third.filter(id => id !== u.id); delete save.forms[u.id];
+    if (f === 0) save.levels[u.id] = Math.min(lv, RULES.evoLevel - 1);
+    else if (f === 1) save.levels[u.id] = Math.max(lv, RULES.evoLevel);
+    else { save.levels[u.id] = RULES.maxLevel; save.third.push(u.id); if (f > 2) save.forms[u.id] = f; }
+    if (save.levels[u.id] <= 1) delete save.levels[u.id];
+  });
+  fillPickForm();
+};
 $('adminRainbow').onclick = () => adminDo('虹色チケットを10枚もらいました', () => { save.rainbow = Math.min(99999, save.rainbow + 10); });
 $('adminUnits').onclick = () => adminDo('全文具が仲間になりました', () => UNITS.forEach(u => { if (!save.owned.includes(u.id)) joinUnit(u.id); }));
 $('adminLevels').onclick = () => adminDo('仲間の文具を最大レベルにしました', () => save.owned.forEach(id => { save.levels[id] = RULES.maxLevel; }));
@@ -790,7 +808,7 @@ function startBattle(i, event, from) {
   stageNo = i; eventNow = event || null; playing = from || 'main';
   const stage = eventNow ? eventStage(eventNow.ev, eventNow.lv) : ROUTES[playing].stages[i];
   show('battle');
-  battle = new Battle(stage, save.levels, eventNow ? EVENT_LEVELS[eventNow.lv].hpStage : ROUTES[playing].hp(i), { up: save.up, foe: save.foe, team: save.team.map(unitOf), third: save.third, forms: save.forms });
+  battle = new Battle(stage, save.levels, eventNow ? EVENT_LEVELS[eventNow.lv].hpStage : ROUTES[playing].hp(i), { up: save.up, foe: RULES.hardFoe, bossHp: RULES.bossHp, team: save.team.map(unitOf), third: save.third, forms: save.forms });
   $('foeLabel').textContent = save.foe > 1 ? `ゴミ箱の砦（敵${save.foe}倍）` : 'ゴミ箱の砦';
   paused = false; effects = []; shake = 0; bossOn = false; stock = 0;
   camX = 0; setFollow(true);
