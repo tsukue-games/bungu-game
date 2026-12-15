@@ -162,6 +162,10 @@ button:disabled { cursor: default; opacity: .55; }
 #gachaEvent strong { display: block; font-size: 25px; line-height: 1.4; } #gachaEvent p { font-size: 14px; } #gachaEvent .tag { outline: 1px solid #fff; }
 #gachaRanks { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin: 4px 0 12px; }
 #gachaRanks button { padding: 9px 4px; line-height: 1.35; white-space: normal; } #gachaRanks small { display: block; font-weight: 400; font-size: 12px; }
+#gachaRanks .rainbow, #admin .rainbowBtn { background: linear-gradient(100deg, #ffb3b3, #ffe08a, #b8f0a8, #a8d8ff, #d9b8ff); }
+.chest[data-rank=rainbow] { background: linear-gradient(160deg, #e0565b, #f0a43a, #5bb85f, #3f8fd8, #8a5bd0); } .chest[data-rank=rainbow] i { background: #fff6e0; } .chest[data-rank=rainbow] i::after { background: linear-gradient(90deg, #ff6b6b, #ffd93d, #6bcb77, #4d96ff); }
+@media (min-width: 761px) { #gachaRanks { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+@media (max-width: 760px) { #gachaRanks { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 #gachaRanks .copper { background: #e2a67c; } #gachaRanks .silver { background: #d3dce5; } #gachaRanks .gold { background: #f6d35e; }
 #gachaRanks [aria-pressed=true] { box-shadow: 0 0 0 4px var(--mat); } #gachaRanks button:hover:not(:disabled) { filter: brightness(1.07); }
 .chest[data-rank=silver] { background: #7f8c9a; } .chest[data-rank=silver] i { background: #cfd8e1; } .chest[data-rank=silver] i::after { background: #fff; }
