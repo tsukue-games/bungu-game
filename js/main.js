@@ -187,7 +187,7 @@ function renderStages() {
     if (i * per > cleared) b.classList.add('shut');
     tabs.append(b);
   });
-  const lead = story ? [el('p', 'storyLead', `授業中も、机の上では戦いが始まっている。先生に見つからないように進もう！<br>${medalHtml()}`)] : sup ? [el('p', 'superLead', '<b>いちばん強い文具をそろえた人だけが挑める、7つのコース。</b><br>クリアしたコースは、もう一度できない。「特攻！ランドセルカッター！」の「最後のボスを数発で倒す」力も、ここのボスには効かない。<br><b>7コースすべてクリアすると、化け物級の「秘伝レア」が仲間になる！</b>')] : R.end ? [skyLead(route)] : openEvents().map(eventBanner);
+  const lead = story ? [el('p', 'storyLead', `授業中も、机の上では戦いが始まっている。先生に見つからないように進もう！<br>${medalHtml()}`)] : sup ? [el('p', 'superLead', '<b>いちばん強い文具をそろえた人だけが挑める、7つのコース。</b><br>クリアしたコースは、もう一度できない。「特攻！ランドセルカッター！」の「最後のボスを数発で倒す」力も、ここのボスには効かない。<br><b>7コースすべてクリアすると、化け物級の「秘伝レア」が仲間になる！</b>' + (player.boss ? '<br>（運営のアカウントは、クリアしたコースももう一度できます。2回目からは、ごほうびはありません）' : ''))] : R.end ? [skyLead(route)] : openEvents().map(eventBanner);
   $('chapters').replaceChildren(routeTabs(), ...worldBanner(), ...lead, tabs, ...chapters.map((c, ci) => {
     if (ci !== chapterNo) return '';
     const box = el('div', 'chapter' + (ci * per > cleared ? ' shut' : ''),
@@ -196,18 +196,18 @@ function renderStages() {
     if (ci * per > cleared) box.append(el('p', 'shutNote', `ステージ${ci * per}をクリアすると開きます`));
     nodes.forEach(([x, y], i) => {
       const n = ci * per + i, b = button(n + 1, () => { picked = n; pickedEvent = null; renderStages(); });
-      b.disabled = n > cleared || sup && n < cleared;
+      b.disabled = n > cleared || sup && n < cleared && !player.boss;   // 運営は、クリアした激ムズコースももう一度できる
       b.style.left = x + '%'; b.style.top = y + '%';
       if (n < cleared) b.classList.add('done');
       if (i === per - 1) b.classList.add('boss');
       b.setAttribute('aria-pressed', n === picked && !pickedEvent);
-      b.setAttribute('aria-label', `ステージ${n + 1}${n < cleared && sup ? '（クリア済み）' : b.disabled ? '（まだ行けません）' : ' ' + stages[n].name}`);
+      b.setAttribute('aria-label', `ステージ${n + 1}${n < cleared && sup && b.disabled ? '（クリア済み）' : b.disabled ? '（まだ行けません）' : ' ' + stages[n].name}`);
       box.append(b);
     });
     return box;
   }), ...(route === 'main' && (chapterNo + 1) * per === GOD.stage ? [godHint()] : []));
   if (pickedEvent) return renderEvent(pickedEvent);
-  if (sup && cleared >= stages.length) return $('stageInfo').replaceChildren(el('h2', '', '7コースすべてクリア！'), el('p', '', 'おめでとう！ もう、この机によごれはいない。'));
+  if (sup && cleared >= stages.length && !player.boss) return $('stageInfo').replaceChildren(el('h2', '', '7コースすべてクリア！'), el('p', '', 'おめでとう！ もう、この机によごれはいない。'));
   const s = stages[picked], done = picked < cleared, foes = foesBox(s), m = story && medalFor(picked);
   $('stageInfo').replaceChildren(
     el('h2', '', `${picked + 1}. ${s.name}`),
@@ -914,7 +914,7 @@ function clearMain(i) {
 /* 超スーパー激ムズコースのクリア。1コースにつき1回だけ */
 function endSuper() {
   const i = stageNo, home = ['作戦ノートへ', () => show('prep')];
-  if (i !== save.sup) return popup('クリア！', 'このコースのごほうびは、もう受け取っています。', [home]);
+  if (i !== save.sup) return popup('クリア！', 'このコースのごほうびは、もう受け取っています。', [...(player.boss ? [['もう一度', retry]] : []), home]);
   const last = i + 1 >= SUPER.length, secret = UNITS.find(isSecret), had = save.owned.includes(secret.id), up = last && had && levelOf(secret.id) < RULES.maxLevel;
   save.sup = i + 1; save.stickers += SUPER[i].reward; tidySave();
   if (up) save.levels[secret.id] = levelOf(secret.id) + 1;   // 前にガチャで仲間になっていた人は、Lvを上げる
