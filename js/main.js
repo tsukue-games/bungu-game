@@ -656,7 +656,7 @@ function openAdmin() {
   if (battle && isAdmin) renderCall();
   $('adminPass').value = ''; $('adminMsg').textContent = '';
   markFoe();
-  if (!$('admin').open) $('admin').showModal();
+  if (!$('admin').open) { $('admin').showModal(); $('admin').scrollTop = 0; }   // 前に下まで見ていても、いちばん上から出す
   if (!isAdmin) $('adminPass').focus();
 }
 $('adminLock').onsubmit = e => {
@@ -677,6 +677,8 @@ $('cheatKill').onclick = () => {
 };
 $('cheatIdea').onclick = () => { if (!canCheat()) return; battle.fillIdea(); Sound.play('note'); $('adminMsg').textContent = `お金（ひらめき）を ${battle.ideaMax()} まで増やしました。`; };
 $('cheatNote').onclick = () => { if (!canCheat()) return; battle.fullNote(); Sound.play('note'); $('adminMsg').textContent = `ノートを最大Lvにしました。お金は ${battle.ideaMax()} までためられます。`; };
+// 閉じると時間が動き出し、そのまま勝ちになる。ごほうびや限定の文具も、ふつうに勝ったときと同じ
+$('cheatWin').onclick = () => { if (!canCheat()) return; battle.winNow(); Sound.play('boom'); shake = 12; $('admin').close(); };
 
 /* 戦闘中に敵を呼ぶ画面 */
 let callCount = 1, callNear = false;
@@ -730,6 +732,32 @@ $('adminEvents').onclick = () => adminDo(save.allEvents ? 'イベントと限定
 $('adminUps').onclick = () => adminDo('設備をすべて最大レベルにしました', () => { for (const k in UPGRADES) save.up[k] = RULES.maxUpgrade; });
 document.querySelectorAll('[data-gift]').forEach(b => b.onclick = () => adminDo('シールを' + b.dataset.gift + '枚もらいました', () => { save.stickers += Number(b.dataset.gift); }));
 $('adminStages').onclick = () => adminDo('全ステージを開きました（授業中ストーリー・神への反逆編・聖夜の破壊神も）', () => { save.cleared = STAGES.length; save.story = STORY.length; save.rebel = REBEL.length; save.holy = HOLY.length; save.wait = 0; });
+/* 選んだ場所をクリアにする。冒険はステージを選んで、そこまで。季節のイベントは難しさを選ぶ（限定の文具が仲間になる） */
+const clearOption = (value, text) => { const o = document.createElement('option'); o.value = value; o.textContent = text; return o; };
+$('clearPlace').replaceChildren(...Object.keys(ROUTES).map(k => clearOption('r:' + k, ROUTES[k].name)), ...EVENTS.map(ev => clearOption('e:' + ev.id, '季節のイベント：' + ev.name)));
+function fillClearUpTo() {
+  const [t, k] = $('clearPlace').value.split(':');
+  const list = t === 'r' ? ROUTES[k].stages.map((s, i) => `ステージ${i + 1}${s.name ? '「' + s.name + '」' : ''}まで`) : EVENT_LEVELS.map(L => `「${L.name}」`);
+  $('clearUpTo').replaceChildren(...list.map((text, i) => clearOption(i, text)));
+  $('clearUpTo').value = t === 'r' ? list.length - 1 : 0;
+}
+$('clearPlace').onchange = fillClearUpTo; fillClearUpTo();
+$('clearGo').onclick = () => {
+  if (!isAdmin || !player.boss) return;
+  const [t, k] = $('clearPlace').value.split(':'), n = Number($('clearUpTo').value);
+  if (t === 'r') {
+    const R = ROUTES[k];
+    if (!R || !(n >= 0 && n < R.stages.length)) return;
+    if (save[R.key] > n) { $('adminMsg').textContent = `${R.name}は、もうステージ${save[R.key]}までクリアしています。`; return; }
+    const later = k === 'rebel' && !hasGod() ? `（図かんの旅のステージ${GOD.stage}をクリアすると出てきます）` : routeOpen(k) ? '' : '（開催中だけ出てきます）';
+    return adminDo(`${R.name}をステージ${n + 1}までクリアにしました${later}`, () => { save[R.key] = n + 1; if (k === 'main') save.wait = 0; });
+  }
+  const ev = EVENTS.find(e => e.id === k), L = EVENT_LEVELS[n];
+  if (!ev || !L) return;
+  const u = unitOf(ev.unit), has = save.owned.includes(u.id), full = levelOf(u.id) >= RULES.maxLevel;
+  const text = !has ? `「${u.name}」が仲間になりました` : !L.up ? `${nameOf(u)}は、もう仲間です（Lvを上げるときは「ふつう」か「むずかしい」）` : full ? `${nameOf(u)}は、もう最大Lvです` : `${nameOf(u)}のLvが${L.up}上がりました`;
+  adminDo(`${ev.name}の「${L.name}」をクリアにしました。${text}`, () => { if (!has) joinUnit(u.id); else if (L.up) save.levels[u.id] = Math.min(RULES.maxLevel, levelOf(u.id) + L.up); });
+};
 $('adminUnits').onclick = () => adminDo('全文具が仲間になりました', () => UNITS.forEach(u => { if (!save.owned.includes(u.id)) joinUnit(u.id); }));
 $('adminLevels').onclick = () => adminDo('仲間の文具を最大レベルにしました', () => save.owned.forEach(id => { save.levels[id] = RULES.maxLevel; }));
 $('adminMedals').onclick = () => adminDo('はなまるメダル50枚と、金のメダル10枚をもらいました', () => { save.medals = Math.min(99999, save.medals + 50); save.gold = Math.min(99999, save.gold + 10); });

@@ -234,6 +234,8 @@ class Battle {
   fillIdea() { if (!this.result) this.idea = this.ideaMax(); }
   /* 管理者モード：ノートを最大Lvにする */
   fullNote() { if (!this.result) this.noteLv = RULES.noteCost.length; }
+  /* 管理者モード：敵の砦の体力を0にする。次に時間が進んだとき、ふつうに勝ったのと同じになる（ボスは出てこない） */
+  winNow() { if (!this.result) { this.halfDone = true; this.enemyHp = 0; } }
 
   /* evo：姿の番号。0=はじめの姿 1=第二形態 2=第三形態 … */
   addFighter(def, side, x, mag, evo) {
