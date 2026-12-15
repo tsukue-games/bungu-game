@@ -10,7 +10,7 @@ class Battle {
     this.up = Object.assign({ rate: 0, cook: 0, note: 0, weight: 0 }, opts && opts.up);
     this.foe = (opts && opts.foe) || 1;
     this.bossHp = (opts && opts.bossHp) || 1;
-    this.foeMag = stage.mag * this.foe;
+    this.foeMag = stage.mag * this.foe * (stage.late || 1);   // late：未来編から先のステージで、敵をさらに強くする倍率（data.js の LATE）
     this.itemCd = 0;
     this.godCd = 0;                           // 「破壊の神」に次に頼めるまでの秒数
     this.robot = null;                        // 自動そうさ { on, team, t }
@@ -134,6 +134,7 @@ class Battle {
   }
   heal(f, rate) {
     if (f.hp <= 0 || f.hp >= f.maxHp) return;
+    if (f.side === -1 && f.def.boss) rate *= 0.25;     // 敵のボスは体力がとても多いので、回復は4分の1（でないと、削りきれなくなる）
     f.hp = Math.min(f.maxHp, f.hp + f.maxHp * rate);
     this.events.push({ type: 'heal', x: f.x });
   }
