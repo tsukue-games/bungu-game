@@ -251,6 +251,13 @@ button:disabled { cursor: default; opacity: .55; }
 .card strong { font-size: 15px; font-variant-numeric: tabular-nums; }
 .card .cool { position: absolute; left: 0; right: 0; bottom: 0; height: 0; background: rgba(44, 42, 58, .45); }
 .card kbd { position: absolute; top: 3px; left: 5px; }
+/* 戦場にいる「デジタル！タブレット」のカード。押すと大爆発 */
+.card .blastMark { display: none; position: absolute; left: 2px; right: 2px; top: 34%; padding: 2px 0; border-radius: 6px; background: #d8263a; color: #fff; font: 900 15px/1.2 "BIZ UDPGothic", "Meiryo", sans-serif; text-align: center; font-style: normal; }
+.card.blast { box-shadow: 0 0 0 3px #5fe8ff, 0 0 14px #5fe8ff; animation: blastGlow .8s ease-in-out infinite alternate; }
+.card.blast .blastMark { display: block; }
+.card.blast .cool { display: none; }
+@keyframes blastGlow { to { box-shadow: 0 0 0 3px #ff6ad5, 0 0 20px #ff6ad5; } }
+@media (prefers-reduced-motion: reduce) { .card.blast { animation: none; } }
 kbd { font: inherit; font-size: 11px; font-weight: 400; color: var(--dim); }
 .side { width: 112px; display: flex; flex-direction: column; justify-content: center; align-items: center; padding: 6px; font-size: 14px; }
 .side > span { font-weight: 400; font-size: 13px; font-variant-numeric: tabular-nums; }
@@ -434,6 +441,11 @@ kbd { font: inherit; font-size: 11px; font-weight: 400; color: var(--dim); }
 .skyLead { display: grid; grid-template-columns: 110px minmax(0, 1fr); gap: 14px; align-items: center; color: #fff; border: 3px solid #ff7a2e; background: #24101c; border-radius: 8px; padding: 10px 16px; margin-bottom: 12px; font-size: 14px; line-height: 1.7; }
 .skyLead canvas { width: 110px; height: 110px; } .skyLead b { color: #ffd84d; font-size: 16px; } .skyLead p { margin: 4px 0 0; font-weight: 700; color: #ffb35c; } .skyLead button { margin-top: 8px; white-space: normal; }
 .skyLead.holy { border-color: #ffd84d; background: linear-gradient(120deg, #17375f, #14603b); }
+/* 「挑めデジタルの世界」：光る回路の青 */
+.routes .digi { grid-column: 1 / -1; background: linear-gradient(100deg, #050a24, #173a7a 55%, #1f8fd0); color: #fff; } .routes .digi:hover:not(:disabled), .routes .digi[aria-pressed=true], .routes .digi[aria-pressed=true]:hover { background: linear-gradient(100deg, #0b1438, #1f4f9c 55%, #2fb0f0); color: #fff; }
+.routes .digi:disabled { opacity: .6; }
+.skyLead.digi { border-color: #5fe8ff; background: linear-gradient(120deg, #050a24, #173a7a); }
+.skyLead.digi b { color: #bff6ff; }
 .skinPick { justify-content: flex-start; gap: 8px; } .skinPick button { color: var(--ink); } .skinPick [aria-pressed=true] { background: var(--yellow); }
 #god.rebel b { color: #ffc08a; }
 @media (max-width: 760px) { .chapterTabs.four { grid-template-columns: 1fr 1fr; } .skyLead { grid-template-columns: 72px minmax(0, 1fr); padding: 10px 12px; } .skyLead canvas { width: 72px; height: 72px; } #god b { text-align: center; } }
