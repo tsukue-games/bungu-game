@@ -82,6 +82,11 @@ const UNITS = [
   { id: 'yukishiro', name: '白銀の彫刻刀 ユキシロ', evo: '白銀の大彫刻刀 ユキシロ', cost: 2400, hp: 6500, atk: 650, range: 120, speed: 120, interval: 0.8, windup: 0.15, kb: 2, cd: 65, drawer: 6, months: [1, 4, 7, 10], area: true, crit: 0.35, revive: true, fx: 'slash', note: '雪のように白い刃。目にも止まらぬ速さで彫りつづけ、倒れても一度だけよみがえる。' },
   { id: 'hoshiochi', name: '流星の文鎮 ホシオチ', evo: '流星の大文鎮 ホシオチ', cost: 2500, hp: 15000, atk: 1200, range: 170, speed: 30, interval: 3, windup: 0.6, kb: 0, cd: 80, drawer: 6, months: [2, 5, 8, 11], area: true, push: 0.6, bossKill: 1.5, fx: 'boom', shout: '星おとし', note: '空から落ちてきた石の文鎮。一歩も引かず、すべての属性の攻撃を半分に受ける。' },
 
+  /* コースのごほうびの限定キャラ：ガチャには出ない。course のコース（digital.js）を全部クリアすると仲間になる。
+     戦場にいるときに、もう一度カードを押すと自爆する（blast：周りの敵へのダメージ、blastR：とどく広さ。engine.js の detonate） */
+  { id: 'tablet', name: 'デジタル！タブレット', evo: '超デジタル！タブレット', cost: 2200, hp: 3200, atk: 1800, range: 350, speed: 50, interval: 2.6, windup: 0.4, kb: 2, cd: 60, drawer: 6, course: 'digi', area: true, fx: 'flash', shout: 'フラッシュライト', blast: 6e6, blastR: 320,
+    note: 'デジタルの世界から来たタブレット。カメラのフラッシュライトで、遠くの敵をまとめて照らす。戦場にいるときに、もう一度カードを押すと大爆発！ 周りの敵に600万ダメージ。そのかわり、自分はやられてしまう。' },
+
   /* 秘伝：ガチャからは出ない。超スーパー激ムズコースを7つともクリアすると仲間になる、いちばん強い文具 */
   { id: 'sumiryu', name: '秘伝の巻物 スミリュウ', evo: '秘伝奥義の巻物 スミリュウ', cost: 5000, hp: 1e9, atk: 100000, range: 420, speed: 60, interval: 2.5, windup: 0.6, kb: 0, cd: 150, drawer: 8, area: true, crit: 0.3, stop: 1, revive: true, lastCut: 1, fx: 'night', shout: '秘伝・墨龍破', note: '古い巻物に封じられていた、墨の龍。ひと吹きで戦場を墨に染め、どんなよごれも消し飛ばす。' },
   /* 季節限定の伝説レア：months の月（と、season の季節イベントを全員に開いている間）だけ、ほかの伝説レアと同じ確率で出る */
@@ -134,6 +139,7 @@ const AFFINITY = {
   yotobari: { strong: ALL },
   yukishiro:{ strong: ['dust', 'paper', 'fluff'] },
   hoshiochi:{ strong: ['rubber', 'hard'], guard: ALL },
+  tablet:   { strong: ALL },
   santafude: { strong: ALL }, randcut: { strong: ALL }, monokeshi: { guard: ALL }, sumiryu: { strong: ALL, guard: ALL },
   sakura: { strong: ['fluff'] },
   kabuto: { strong: ['paper'], guard: ['hard'] },
@@ -172,6 +178,7 @@ const SPECIAL = {
   yotobari: ['wet', 'mega', 2, '底なしの闇'],
   yukishiro: ['paper', 'finish', 0.5, '一刻一彫'],
   hoshiochi: ['fluff', 'stop', 4, '重力のへや'],
+  tablet: ['hard', 'crack', 5, 'バグ発見スキャン'],
   sakura: ['fluff', 'weak', 4, '花ふぶき'],
   kabuto: ['hard', 'reflect', 0.8, '折り目返し'],
   uchiwa: ['wet', 'burn', 0.05, '夏のかわき風'],
@@ -248,6 +255,7 @@ const THIRD = {
   yotobari: ['永遠の夜 ヨトバリ・極', { stop: 1, reach: 40 }],
   yukishiro: ['絶対零度 ユキシロ・極', { crit: 0.5, slow: 2 }],
   hoshiochi: ['銀河の核 ホシオチ・極', { stop: 1, bossKill: 2 }],
+  tablet: ['神デジタル！タブレット', { reach: 60, stop: 0.6 }],
   randcut: ['伝説神！ランドセルカッター！', { crit: 0.3, reach: 40, lastCut: 4 }],   // 第四形態から先は、下の MORE_FORMS
   santafude: ['聖夜神！サンタふでばこ！', { stop: 2.5, heal: 0.3, coin: 4, lastCut: 3, reach: 60 }],
   sumiryu: ['天翔ける墨龍神 スミリュウ', { crit: 0.5, stop: 2, reach: 80, cd: 6 }],   // 攻撃は、下の THIRD_ATK。cd はもう一度呼べるまでの秒数

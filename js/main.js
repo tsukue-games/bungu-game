@@ -12,6 +12,7 @@ const newSave = () => ({ cleared: 0, stickers: 0, levels: {}, owned: [], team: [
   sup: 0,                                              // 超スーパー激ムズコースの進み
   rainbow: 0,                                          // 虹色チケット。運営からだけ届き、虹色のひきだしを引くのに使う
   rebel: 0, holy: 0,                                   // 神への反逆編と、聖夜の破壊神の進み（rebel.js）
+  digi: 0,                                             // 「挑めデジタルの世界」の進み（digital.js）
   godForm: 0, godSkin: false,                          // 破壊の神の姿（1=反乱した破壊神）と、クリスマスの衣装を着ているか
   wait: 0,                                             // 前の版で、章のボスを倒して止まっていたステージ（boss.js の openWaiting が開く）
   giftNo: 0,                                           // 最後に受け取った贈り物の番号（boss.js）
@@ -33,7 +34,7 @@ function cleanSave(raw) {
   s.pulls = num(raw.pulls, 9999999);
   s.giftNo = num(raw.giftNo, 1e12);
   s.sup = num(raw.sup, SUPER.length);
-  s.rebel = num(raw.rebel, REBEL.length); s.holy = num(raw.holy, HOLY.length);
+  s.rebel = num(raw.rebel, REBEL.length); s.holy = num(raw.holy, HOLY.length); s.digi = num(raw.digi, DIGI.length);
   s.godForm = s.rebel >= REBEL.length && raw.godForm === 1 ? 1 : 0; s.godSkin = s.holy >= HOLY.length && raw.godSkin === true;
   if (raw.wait === s.cleared + 1 && s.cleared % 5 === 4) s.wait = raw.wait;
   for (const u of UNITS) { const lv = num((raw.levels || {})[u.id], RULES.maxLevel); if (lv > 1) s.levels[u.id] = lv; }
@@ -52,10 +53,12 @@ function cleanSave(raw) {
 function tidySave() {
   for (const u of UNITS) if (!u.drawer && u.unlock <= save.cleared && !save.owned.includes(u.id)) joinUnit(u.id);
   if (save.sup >= SUPER.length) for (const u of UNITS) if (isSecret(u) && !save.owned.includes(u.id)) joinUnit(u.id);   // 激ムズコース完全クリアのごほうび
+  for (const u of UNITS) if (u.course && save[u.course] >= ROUTE_STAGES[u.course].length && !save.owned.includes(u.id)) joinUnit(u.id);   // コース完全クリアのごほうび
   save.team = save.team.filter(id => save.owned.includes(id)).slice(0, RULES.teamSize);
   if (!save.team.length) save.team = save.owned.slice(0, RULES.teamSize);
 }
 function isSecret(u) { return u.drawer === 8; }
+const ROUTE_STAGES = { digi: DIGI };                   // ごほうびの文具がいるコース（UNITS の course）
 function joinUnit(id) {
   save.owned.push(id);
   if (save.team.length < RULES.teamSize) save.team.push(id);
@@ -126,7 +129,7 @@ const affinityHtml = (u, only) => [u.strong.length && 'とくい ' + typeTag(u.s
 /* 専用効果の説明 */
 const specialHtml = u => !u.special ? '' : `<div class="sp">★ <b>${u.special.name}</b>　${typeTag([u.special.type])} だけに効く<br>${SPECIAL_TEXT[u.special.kind](u.special.value)}</div>`;
 const rankOf = u => u.event ? 5 : u.drawer || 1;
-const isLimited = u => u.drawer === 6;
+const isLimited = u => u.drawer === 6 && !u.course;   // ガチャに出る限定キャラ（コースのごほうびは入らない）
 const isStar = u => u.drawer >= 6;                     // 限定と伝説レア。登場の演出や光り方が、とくべつ
 /* いま開かれているガチャのイベント（全員イベント、管理者モードで選んだもの、日付の順に優先） */
 const gachaEventNow = () => worldGacha() || GACHA_EVENTS.find(e => e.id === save.gachaEvent) || gachaEventOn(new Date());
@@ -152,6 +155,7 @@ const ROUTES = {
   story: { name: '授業中ストーリー', key: 'story', stages: STORY, chapters: STORY_CHAPTERS, per: 3, nodes: [[17, 66], [50, 42], [83, 62]], hp: i => i * 2.5, note: () => '・進化メダルがもらえる' },
   rebel: { name: '神への反逆編', key: 'rebel', stages: REBEL, chapters: REBEL_CHAPTERS, per: 5, nodes: [[10, 44], [30, 70], [50, 42], [70, 70], [89, 44]], hp: i => 20 + i * 1.5, open: hasGod, end: REBEL_END, note: () => hasGod() ? '・全部クリアで破壊の神が進化' : `・ステージ${GOD.stage}クリアで開く` },
   super: { name: '超スーパー激ムズコース', key: 'sup', stages: SUPER, chapters: SUPER_CHAPTERS, per: 7, nodes: [[8, 70], [22, 42], [36, 70], [50, 42], [64, 70], [78, 42], [92, 66]], hp: () => STAGES.length, note: () => `・1回だけ挑戦できる・シール${SUPER[Math.min(save.sup, SUPER.length - 1)].reward}枚` },
+  digi:  { name: '文房具はもういらない！？挑めデジタルの世界', key: 'digi', stages: DIGI, chapters: DIGI_CHAPTERS, per: 5, nodes: [[10, 66], [30, 42], [50, 68], [70, 42], [89, 62]], hp: i => STAGES.length + i * 2, open: () => save.cleared >= STAGES.length, end: DIGI_END, note: () => save.cleared < STAGES.length ? `・ステージ${STAGES.length}クリアで開く` : save.owned.includes('tablet') ? '・むずかしさ★10' : '・むずかしさ★10・全部クリアで限定キャラ' },
   holy:  { name: '聖夜の破壊神', key: 'holy', stages: HOLY, chapters: HOLY_CHAPTERS, per: 5, nodes: [[10, 66], [30, 42], [50, 68], [70, 42], [89, 60]], hp: i => 8 + i * 3, open: () => openEvents().some(e => e.id === 'xmas'), end: HOLY_END, note: () => hasSkin() ? '・クリスマスのイベント' : '・クリスマスのイベント・全部クリアで破壊の神の衣装がもらえる' }
 };
 const routeOpen = k => !ROUTES[k].open || ROUTES[k].open();
@@ -180,7 +184,7 @@ function sortie(i, from) {
 function renderStages() {
   if (!routeOpen(route)) goFront();                    // 季節のコースが終わったとき
   const R = ROUTES[route], { stages, chapters, per, nodes } = R, cleared = save[R.key], story = route === 'story', sup = route === 'super';
-  const tabs = el('div', 'chapterTabs' + (story ? ' six' : route === 'rebel' ? ' four' : '')); tabs.hidden = chapters.length < 2;
+  const tabs = el('div', 'chapterTabs' + (story ? ' six' : chapters.length === 4 ? ' four' : '')); tabs.hidden = chapters.length < 2;
   chapters.forEach((c, i) => {
     const b = button(`${c.name.replace('　', '<br>')}`, () => { chapterNo = i; pickedEvent = null; if (i * per <= cleared) picked = Math.min(cleared, i * per + per - 1); renderStages(); });
     b.style.setProperty('--c', c.color); b.setAttribute('aria-pressed', i === chapterNo);
@@ -224,6 +228,10 @@ function skyLead(k) {
     text.innerHTML = `<b>古い文房具を捨てようとする神々に、破壊の神がそむいた。</b><br>${REBEL.length}ステージをすべてクリアすると、破壊の神を「${GOD.rebel.name}」に進化できる。シール${GOD.cost}枚のまま、画面の敵全員に${bigNum(GOD.rebel.damage)}ダメージ！`;
     if (canRebel()) text.append(button(`「${GOD.rebel.name}」に進化する`, evolveGod, 'primary'));
     else if (save.godForm === 1) text.append(el('p', '', '進化ずみ。戦闘中の空で、あなたを待っている。'));
+  } else if (k === 'digi') {
+    const u = unitOf('tablet'), has = save.owned.includes(u.id);
+    box.append(icon(u.id, has ? formOf(u.id) : 0), text);
+    text.innerHTML = `<b>「文房具は、もういらない」…デジタルの世界の帝王が、机にせめてきた！</b><br>むずかしさ★10。超スーパー激ムズコースより強い敵ばかり。${DIGI.length}ステージすべてクリアすると、限定キャラ「${u.name}」が仲間になる（ガチャには出ない）。<br>遠くまでとどくフラッシュライトで攻撃。戦場にいるときに、もう一度カードを押すと大爆発して、周りの敵に${bigNum(u.blast)}ダメージ！（自分はやられる）${has ? '<br><b>仲間になっている！</b>' : ''}`;
   } else {
     box.append(icon(save.godForm === 1 ? 'hanranxmas' : 'hakaixmas'), text);
     text.innerHTML = `<b>クリスマスのイベント！ うばわれたプレゼントを取りかえそう。</b><br>${HOLY.length}ステージをすべてクリアすると、破壊の神の「${GOD.skin}」がもらえる。${hasGod() ? '' : `（破壊の神は、ステージ${GOD.stage}のクリアで仲間になる）`}`;
@@ -252,10 +260,11 @@ function endSky() {
   let text = `シールを${got}枚もらった！`;
   if (first && !last && (i + 1) % R.per === 0) text += `\n「${R.chapters[(i + 1) / R.per].name.replace('　', ' ')}」が始まる！`;
   if (first && last && k === 'rebel') text += `\n神への反逆編、${R.stages.length}ステージすべてクリア！\n破壊の神を「${GOD.rebel.name}」に進化できるようになった！`;
+  if (first && last && k === 'digi') { const u = unitOf('tablet'), had = save.owned.includes(u.id); tidySave(); text += `\n「${R.name}」${R.stages.length}ステージすべてクリア！${had ? '' : `\n限定キャラ「${u.name}」が仲間になった！\n戦場にいるときに、もう一度カードを押すと大爆発！`}`; }
   if (first && last && k === 'holy') { save.godSkin = true; text += `\n破壊の神の「${GOD.skin}」をもらった！${hasGod() ? '\nもう着ている。「編成・強化」の文具ずかんで、いつでも着がえられる。' : `\nステージ${GOD.stage}をクリアして破壊の神を仲間にすると、着た姿で来てくれる。`}`; }
   store();
-  const done = () => popup(last && first ? (k === 'rebel' ? '反逆、成功！！' : 'メリークリスマス！') : 'きれいになった！', text, [...(last ? [] : [['次のステージ', () => sortie(i + 1, k)]]), ...(k === 'rebel' && canRebel() ? [['進化させる', evolveGod]] : []), home]);
-  if (last && first) openTalk(R.end, done); else done();
+  const done = () => popup(last && first ? ({ rebel: '反逆、成功！！', digi: 'デジタルの世界、制覇！！' }[k] || 'メリークリスマス！') : 'きれいになった！', text, [...(last ? [] : [['次のステージ', () => sortie(i + 1, k)]]), ...(k === 'rebel' && canRebel() ? [['進化させる', evolveGod]] : []), home]);
+  if (last && first) openTalk(k === 'digi' ? [...R.end, ...DIGI_BORN] : R.end, done); else done();
   if ($('talk').open) $('talk').onclose = () => { $('talk').onclose = null; done(); };   // Esc キーで閉じても、結果は見せる
 }
 /* 第2章の地図の下に出す、破壊の神のお知らせ */
@@ -418,7 +427,9 @@ function renderUnitList() {
 $('ownedOnly').onchange = () => { ownedOnly = $('ownedOnly').checked; listMax = 60; renderUnitList(); };
 $('findUnit').oninput = () => { findText = $('findUnit').value; listMax = 60; renderUnitList(); };
 /* 伝説レアと秘伝は、仲間でなくても、いつもずかんに名前と絵を出す（いることに気づけるように） */
-const isFamous = u => u.drawer >= 7;
+const isFamous = u => u.drawer >= 7 || !!u.course;
+/* コースのごほうびの文具の、仲間にする方法 */
+const courseHow = u => { const R = Object.values(ROUTES).find(r => r.key === u.course); return `「${R.name}」の${R.stages.length}ステージをすべてクリアすると必ずもらえる。ガチャには出ない（いま ${Math.min(R.stages.length, save[R.key])} / ${R.stages.length}）`; };
 /* 長い名前の一覧を、はじめの数体だけにする */
 const someNames = list => list.slice(0, 8).map(u => u.name).join('、') + (list.length > 8 ? ` など全${list.length}体` : '');
 /* 破壊の神の説明。編成しなくてよいので、ボタンは進化と着がえだけ */
@@ -437,7 +448,7 @@ function unitRow(u) {
     row.append(icon(u.id, has && formOf(u.id)));
     if (!has && isFamous(u)) {
       row.append(el('div', '', `<strong>${u.name}</strong> <span class="notYet">まだ仲間でない</span>${u.months ? ` <span class="notYet season">${monthText(u)}限定</span>` : ''}<div class="aff">${affinityHtml(u)}</div>
-        <p>${u.note}<br>体力 ${bigNum(u.hp)}　攻撃 ${bigNum(u.atk)}　ひらめき ${u.cost}<br>${abilityText(u)}</p><p class="howGet">仲間にするには：${isSecret(u) ? `超スーパー激ムズコースを7つともクリアすると必ずもらえる。ガチャには出ない（いま ${Math.min(SUPER.length, save.sup)} / ${SUPER.length}）` : `${u.months ? monthText(u) + 'だけ、' : ''}ガチャで出る（10万回に1回）`}</p>`));
+        <p>${u.note}<br>体力 ${bigNum(u.hp)}　攻撃 ${bigNum(u.atk)}　ひらめき ${u.cost}<br>${abilityText(u)}</p><p class="howGet">仲間にするには：${u.course ? courseHow(u) : isSecret(u) ? `超スーパー激ムズコースを7つともクリアすると必ずもらえる。ガチャには出ない（いま ${Math.min(SUPER.length, save.sup)} / ${SUPER.length}）` : `${u.months ? monthText(u) + 'だけ、' : ''}ガチャで出る（10万回に1回）`}</p>`));
       return row;
     }
     if (!has) {
@@ -592,7 +603,7 @@ $('btnPullS').onclick = () => pull(1, 4);
 /* ---------- セーブ画面 ----------
    ふだんは自動セーブ。ここでは3つの枠への保存と、ファイルへの書き出しができる */
 const SLOTS = [1, 2, 3], slotKey = n => `${playerKey(player.id)}-slot-${n}`;   // 枠も人ごとに分ける
-const summary = s => `ステージ${s.cleared}までクリア${s.story ? `・授業中${s.story}` : ''}${s.rebel ? `・反逆編${s.rebel}` : ''}・仲間${s.owned.length}種類・シール${s.stickers}枚`;
+const summary = s => `ステージ${s.cleared}までクリア${s.story ? `・授業中${s.story}` : ''}${s.rebel ? `・反逆編${s.rebel}` : ''}${s.digi ? `・デジタル${s.digi}` : ''}・仲間${s.owned.length}種類・シール${s.stickers}枚`;
 const dateText = t => { const d = new Date(t); return isNaN(d) ? '' : d.toLocaleString('ja-JP', { dateStyle: 'medium', timeStyle: 'short' }); };
 const sayS = text => { $('saveMsg').textContent = text; };
 
@@ -754,8 +765,9 @@ $('clearGo').onclick = () => {
     const R = ROUTES[k];
     if (!R || !(n >= 0 && n < R.stages.length)) return;
     if (save[R.key] > n) { $('adminMsg').textContent = `${R.name}は、もうステージ${save[R.key]}までクリアしています。`; return; }
-    const later = k === 'rebel' && !hasGod() ? `（図かんの旅のステージ${GOD.stage}をクリアすると出てきます）` : routeOpen(k) ? '' : '（開催中だけ出てきます）';
-    return adminDo(`${R.name}をステージ${n + 1}までクリアにしました${later}`, () => { save[R.key] = n + 1; if (k === 'main') save.wait = 0; });
+    const later = k === 'rebel' && !hasGod() ? `（図かんの旅のステージ${GOD.stage}をクリアすると出てきます）` : k === 'digi' && !routeOpen(k) ? `（図かんの旅のステージ${STAGES.length}をクリアすると出てきます）` : routeOpen(k) ? '' : '（開催中だけ出てきます）';
+    const mate = UNITS.find(u => u.course === k && n + 1 >= R.stages.length && !save.owned.includes(u.id));
+    return adminDo(`${R.name}をステージ${n + 1}までクリアにしました${later}${mate ? `。「${mate.name}」が仲間になりました` : ''}`, () => { save[R.key] = n + 1; if (k === 'main') save.wait = 0; });
   }
   const ev = EVENTS.find(e => e.id === k), L = EVENT_LEVELS[n];
   if (!ev || !L) return;
@@ -816,10 +828,11 @@ function startBattle(i, event, from) {
   $('btnPause').disabled = $('btnAdmin').disabled = false;
   Sound.start(); Sound.playSong('battle');
   cards = save.team.map((id, k) => {
-    const u = unitOf(id), d = defOf(u), b = button('', () => battle && !paused && battle.summon(u), 'card' + (isStar(u) ? ' lim' : ''));
+    const u = unitOf(id), d = defOf(u), b = button('', () => battle && !paused && pressCard(u), 'card' + (isStar(u) ? ' lim' : ''));
     b.title = u.note;
     b.append(icon(id, formOf(id)));
-    b.insertAdjacentHTML('beforeend', `<span>${isLimited(u) ? nameOf(u).split(' ')[1] : nameOf(u)}</span><div class="cardAff">${cardTags(d.strong, 'とくい')}${cardTags(d.guard, 'ガード', 'hollow')}</div><strong>${u.cost}</strong><kbd>${k + 1}</kbd><div class="cool"></div>`);
+    b.insertAdjacentHTML('beforeend', `<span>${isLimited(u) ? nameOf(u).split(' ')[1] : nameOf(u)}</span><div class="cardAff">${cardTags(d.strong, 'とくい')}${cardTags(d.guard, 'ガード', 'hollow')}</div><strong>${u.cost}</strong><kbd>${k + 1}</kbd><div class="cool"></div>${u.blast ? '<em class="blastMark">爆発！</em>' : ''}`);
+    if (u.blast) b.title += `\n戦場にいるときに、もう一度押すと大爆発（周りの敵に${bigNum(u.blast)}ダメージ。自分はやられる）`;
     return { u, b, cool: b.querySelector('.cool') };
   });
   $('cards').replaceChildren(...cards.map(c => c.b));
@@ -837,6 +850,11 @@ function startBattle(i, event, from) {
   resize();
 }
 
+/* カードを押したとき。自爆できる文具が戦場にいれば爆発させ、いなければ呼ぶ（2人対戦では、呼ぶだけ） */
+function pressCard(u) {
+  if (!duel && u.blast && battle.detonate(u)) return true;
+  return me().summon(u);
+}
 /* カードに出す小さな属性の札。色ぬり＝とくい、白ぬき＝ガード */
 const cardTags = (list, label, cls) => !list.length ? '' : (list.length === ALL.length ? [['すべて', '#b3261e']] : list.map(t => [TYPES[t].name, TYPES[t].color]))
   .map(([n, c]) => `<i class="${cls || ''}" style="--c:${c}" title="${label}：${n}">${n}</i>`).join('');
@@ -1009,7 +1027,7 @@ addEventListener('keydown', e => {
   else if (k === 'd') scrollBy(70);
   else if (k === 'arrowleft') { e.preventDefault(); me().moveLamp(me().lamp.goal - 60); }
   else if (k === 'arrowright') { e.preventDefault(); me().moveLamp(me().lamp.goal + 60); }
-  else if (cards[k - 1]) me().summon(cards[k - 1].u);
+  else if (cards[k - 1]) { if (!(e.repeat && cards[k - 1].u.blast)) pressCard(cards[k - 1].u); }   // 押しっぱなしで、呼んだすぐあとに爆発しないように
   else if (k === GOD.key.toLowerCase()) { if (!e.repeat) callGod(); }
   else if (!duel) { const it = ITEMS.find(x => x.key.toLowerCase() === k); if (it) useItem(it.id); }
 });
@@ -1107,6 +1125,21 @@ const WORLD = {
     if (k === 0) { poly(g, [[x, b], [x + 150, b - 210], [x + 220, b - 210], [x + 370, b]], '#8a5a44'); poly(g, [[x + 150, b - 210], [x + 220, b - 210], [x + 236, b - 160], [x + 208, b - 178], [x + 190, b - 130], [x + 168, b - 176], [x + 140, b - 166]], '#f0693c'); g.globalAlpha = 0.5; for (const [p, q, r] of [[185, 236, 24], [205, 270, 32], [180, 310, 40]]) dot(g, x + p, b - q, r, '#e8dccb'); g.globalAlpha = 1; }
     if (k === 1) { poly(g, [[x + 20, b], [x + 170, b - 170], [x + 320, b]], '#e0b96e'); poly(g, [[x + 170, b - 170], [x + 320, b], [x + 210, b]], '#c79a4e'); for (let i = 1; i < 5; i++) line(g, [[x + 20 + i * 30, b - i * 34], [x + 320 - i * 30, b - i * 34]], '#b98b42', 3); }
     if (k === 2) for (const [p, h] of [[110, 150], [260, 200]]) { line(g, [[x + p, b], [x + p + 14, b - h]], '#8a6238', 16); for (const t of [-2.6, -2, -1.2, -0.5, 0.1]) { g.strokeStyle = '#5f8f4a'; g.lineWidth = 13; g.lineCap = 'round'; g.beginPath(); g.moveTo(x + p + 14, b - h); g.quadraticCurveTo(x + p + 14 + Math.cos(t) * 50, b - h + Math.sin(t) * 50 - 12, x + p + 14 + Math.cos(t) * 76, b - h + Math.sin(t) * 46 + 26); g.stroke(); } }
+  } },
+  digital: { ground: ['#0b1838', '#2fd0ff'], far(x, b, k, n) {   // デジタルの世界：光る回路のビルと、うかぶ画面と、0と1
+    g.globalAlpha = 0.5; g.fillStyle = '#5fe8ff'; g.font = '700 22px monospace'; g.textAlign = 'center';
+    for (let i = 0; i < 12; i++) { const p = (i * 137 + n * 61) % 420, q = (i * 89 + 40) % 300; g.fillText((i + n) % 3 ? '1' : '0', x + p, b - 60 - q); }
+    g.globalAlpha = 0.85;
+    [[10, 80, 170], [120, 60, 250], [220, 90, 200], [330, 70, 150]].forEach(([p, w, h], i) => {
+      box(g, x + p, b - h, w, h, 4, i % 2 ? '#13265a' : '#172f6e');
+      for (let r = 0; r < 6; r++) line(g, [[x + p + 10, b - h + 20 + r * 26], [x + p + w * 0.5, b - h + 20 + r * 26], [x + p + w * 0.5 + 10, b - h + 30 + r * 26], [x + p + w - 10, b - h + 30 + r * 26]], (r + i) % 3 ? '#2fd0ff' : '#ff6ad5', 2);
+      dot(g, x + p + w - 12, b - h + 12, 4, '#ffe14a');
+    });
+    g.globalAlpha = 0.8;
+    if (k === 0) { box(g, x + 140, b - 330 - (n % 2) * 20, 150, 96, 8, '#e8f6ff'); box(g, x + 140, b - 330 - (n % 2) * 20, 150, 18, 8, '#5f8cff'); for (const [q, c] of [[0, '#ff6a5a'], [14, '#ffe14a'], [28, '#4cc95f']]) dot(g, x + 282 - q, b - 321 - (n % 2) * 20, 4, c); for (let r = 0; r < 3; r++) box(g, x + 154, b - 298 + r * 18 - (n % 2) * 20, 90 - r * 20, 8, 3, '#9fb4d9'); }
+    if (k === 1) { g.strokeStyle = '#5fe8ff'; g.lineWidth = 6; for (const r of [26, 50, 74]) { g.beginPath(); g.arc(x + 210, b - 220, r, Math.PI * 1.25, Math.PI * 1.75); g.stroke(); } dot(g, x + 210, b - 206, 10, '#5fe8ff'); }
+    if (k === 2) { box(g, x + 120, b - 300, 70, 120, 12, '#0e1a3a'); box(g, x + 126, b - 292, 58, 96, 6, '#2fd0ff'); dot(g, x + 155, b - 188, 4, '#e8f6ff'); box(g, x + 250, b - 260, 120, 80, 6, '#e8f6ff'); poly(g, [[x + 296, b - 246], [x + 296, b - 206], [x + 306, b - 214], [x + 314, b - 198], [x + 320, b - 201], [x + 312, b - 217], [x + 324, b - 219]], '#1a1f3a'); }   // マウスのやじるし
+    g.textAlign = 'center';
   } }
 };
 /* 奥の景色。手前より半分の速さで動かして、奥行きを出す */
@@ -1212,7 +1245,7 @@ function drawTags(types, x, y) {
   });
 }
 
-const AURA = { yotobari: '#a08bff', yukishiro: '#d8f3ff', hoshiochi: '#ffb347', randcut: '#ff5a6a', santafude: '#ffd84d', monokeshi: '#3fd0a0', sumiryu: '#9a6bff' };
+const AURA = { tablet: '#5fe8ff', yotobari: '#a08bff', yukishiro: '#d8f3ff', hoshiochi: '#ffb347', randcut: '#ff5a6a', santafude: '#ffd84d', monokeshi: '#3fd0a0', sumiryu: '#9a6bff' };
 function drawFighter(f) {
   const lane = (f.id * 7) % 22, y = GROUND + lane - 4, boss = f.def.boss, s = boss ? 1.25 : f.evo > 2 ? 1.16 + (f.evo - 2) * 0.03 : [1, 1.08, 1.16][f.evo] || 1;
   let x = f.x, rot = 0, bob = 0, frame = 0;
@@ -1269,7 +1302,16 @@ function drawEffects(dt) {
         if (i % 3) dot(g, x, y, 4 + r(5.1) * 5, '#fffdf6'); else drawEvo(g, [x, y, 'star']);
       }
     } else if (e.kind === 'flash') {                    // 画面全体が光る
-      g.globalAlpha = (1 - p) * 0.5; g.fillStyle = '#f3e6ff'; g.fillRect(camX - 40, -600, viewW + 80, 1600);
+      g.globalAlpha = (1 - p) * 0.5; g.fillStyle = e.color || '#f3e6ff'; g.fillRect(camX - 40, -600, viewW + 80, 1600);
+    } else if (e.kind === 'cone') {                     // フラッシュライトの光。タブレットから敵へ広がる
+      const y = GROUND - 70, k = e.side, w = 30 + Math.abs(e.x - e.from) * 0.32;
+      g.globalAlpha = (1 - p) * 0.55; poly(g, [[e.from + k * 18, y - 8], [e.x + k * 30, y - w], [e.x + k * 30, y + w * 0.7], [e.from + k * 18, y + 8]], '#f4feff');
+      g.globalAlpha = (1 - p) * 0.8; poly(g, [[e.from + k * 18, y - 3], [e.x + k * 30, y - w * 0.4], [e.x + k * 30, y + w * 0.3], [e.from + k * 18, y + 3]], '#bff6ff');
+    } else if (e.kind === 'pixels') {                   // 爆発で飛び散る、四角い光のつぶ
+      for (let i = 0; i < 30; i++) {
+        const r = q => { const v = Math.sin((i + 1) * q) * 999; return v - Math.floor(v); }, t = r(12.9) * 6.283, d = (60 + r(78.2) * 300) * Math.min(1, p * 1.6), s = 6 + r(5.1) * 10;
+        g.fillStyle = ['#5fe8ff', '#ffe14a', '#ffffff', '#ff6ad5'][i % 4]; g.fillRect(e.x + Math.cos(t) * d - s / 2, GROUND - 80 + Math.sin(t) * d * 0.6 + p * p * 120 - s / 2, s, s);
+      }
     } else if (e.kind === 'bolt') {                     // 破壊の神の手から、敵へ落ちるいなずま
       const dx = e.x - e.from, dy = e.y - e.top, far = Math.hypot(dx, dy) || 1, n = Math.max(4, Math.round(far / 62)), pts = [];
       for (let i = 0; i <= n; i++) { const q = i / n, j = i && i < n ? (i % 2 ? 1 : -1) * (13 + Math.abs(Math.sin(i * 12.9 + e.x)) * 15) : 0; pts.push([e.from + dx * q - dy / far * j, e.top + dy * q + dx / far * j]); }
@@ -1348,7 +1390,8 @@ function handleEvents() {
       const fx = (unitOf(e.id) || {}).fx;
       if (fx === 'cutter') effects.push({ kind: 'slash', x: e.x, y, t: 0, life: 0.4 }, { kind: 'slash', x: e.x + 70, y: y - 20, t: 0, life: 0.45 }, { kind: 'slash', x: e.x - 50, y: y - 10, t: 0, life: 0.35 });
       else if (fx === 'slash') effects.push({ kind: 'slash', x: e.x, y, t: 0, life: 0.3 });
-      else if (fx && fx !== 'night' && fx !== 'xmas' || ['stapler', 'sticky', 'lead', 'fountain'].includes(e.id)) effects.push({ kind: fx === 'beam' ? 'beam' : 'shot', side: e.side, from: e.from, x: e.x, y, t: 0, life: 0.14 });
+      else if (fx === 'flash') effects.push({ kind: 'cone', side: e.side, from: e.from, x: e.x, t: 0, life: 0.35 });
+      else if (fx && fx !== 'night' && fx !== 'xmas' ||['stapler', 'sticky', 'lead', 'fountain'].includes(e.id)) effects.push({ kind: fx === 'beam' ? 'beam' : 'shot', side: e.side, from: e.from, x: e.x, y, t: 0, life: 0.14 });
       effects.push({ kind: 'spark', x: e.x, y, r: e.big || e.crit ? 52 : 26, color: e.side === 1 ? '#fff1a8' : '#ffb09c', t: 0, life: 0.28 });
       if (e.crit) effects.push({ kind: 'text', text: '大当たり！', color: '#d7ee3f', x: e.x, y: GROUND - 120, size: 30, t: 0, life: 0.8 });
       else if (e.guard && Math.random() < 0.5) effects.push({ kind: 'text', text: 'ガード', color: '#bfe4ff', x: e.x, y: GROUND - 115, size: 18, t: 0, life: 0.6 });
@@ -1365,6 +1408,10 @@ function handleEvents() {
       } else if (fx === 'cutter') {
         effects.push({ kind: 'wave', x: e.x, r: 260, color: '#ff5a6a', fill: '#ffe1a8', t: 0, life: 0.6 }, { kind: 'text', text: unitOf(e.id).shout + '！', color: '#ffd84d', x: e.x, y: GROUND - 165, size: 40, t: 0, life: 0.9 });
         shake = 14; Sound.play('crit'); Sound.play('boom');
+      } else if (fx === 'flash') {
+        effects.push({ kind: 'wave', x: e.x, r: 200, color: '#5fe8ff', fill: '#f4feff', t: 0, life: 0.5 });
+        if (!effects.some(x => x.text === 'フラッシュ！' && x.t < 0.5)) effects.push({ kind: 'text', text: 'フラッシュ！', color: '#bff6ff', x: e.x, y: GROUND - 150, size: 32, t: 0, life: 0.7 });
+        shake = Math.max(shake, 5); Sound.play('crit');
       } else if (fx === 'boom') {
         effects.push({ kind: 'wave', x: e.x, r: 240, t: 0, life: 0.6 }, { kind: 'spark', x: e.x, y, r: 130, color: '#f08a24', t: 0, life: 0.5 }, { kind: 'text', text: unitOf(e.id).shout ? unitOf(e.id).shout + '！' : e.id === 'bombpen' ? 'ドカーン！' : 'ドン！', color: '#ffb35c', x: e.x, y: GROUND - 150, size: 42, t: 0, life: 0.8 });
         shake = 12; Sound.play('boom');
@@ -1395,6 +1442,13 @@ function handleEvents() {
       effects.push({ kind: 'text', fixed: true, text: `${G.rebel ? '反逆の雷！' : '粉砕！'} ${e.xs.length > 1 ? `敵${e.xs.length}体に ` : ''}${bigNum(e.damage)}ダメージ！`, color: G.rebel ? '#ffb35c' : '#ffe14a', y: Math.max(200, ($('god').getBoundingClientRect().bottom - box.top - offY) / scale + 48), size: Math.min(46, (viewW - 210) / (G.rebel ? 18.5 : 15)), t: 0, life: 1.5 });
       $('god').classList.remove('cast'); void $('god').offsetWidth; $('god').classList.add('cast');
       shake = 16; Sound.play('boom'); Sound.play('crit');
+    } else if (e.type === 'blast') {                    // デジタル！タブレットの大爆発
+      if (!calm.matches) effects.push({ kind: 'flash', color: '#e6fbff', t: 0, life: 0.6 });
+      effects.push({ kind: 'wave', x: e.x, r: e.r * 1.25, color: '#5fe8ff', fill: '#ffffff', t: 0, life: 1 }, { kind: 'wave', x: e.x, r: e.r * 0.8, color: '#ffe14a', t: 0, life: 0.8 },
+        { kind: 'spark', x: e.x, y: GROUND - 60, r: 190, color: '#bff6ff', t: 0, life: 0.8 }, { kind: 'spark', x: e.x, y: GROUND - 60, r: 120, color: '#ffe14a', t: 0, life: 0.6 },
+        { kind: 'pixels', x: e.x, t: 0, life: 1.3 },
+        { kind: 'text', fixed: true, text: `${nameOf(unitOf(e.id))}、大爆発！ ${e.n > 1 ? `敵${e.n}体に ` : ''}${bigNum(e.damage)}ダメージ！`, color: '#bff6ff', y: 170, size: Math.min(44, viewW / 18), t: 0, life: 1.8 });
+      shake = 22; Sound.play('boom'); Sound.play('crit');
     } else if (e.type === 'snipe') {
       effects.push({ kind: 'beam', side: 1, from: b.baseL - 20, x: e.x, y: GROUND - 60, t: 0, life: 0.25 }, { kind: 'spark', x: e.x, y: GROUND - 45, r: 70, color: '#ff8a70', t: 0, life: 0.35 }, { kind: 'text', text: 'ねらいうち！', color: '#ffd0c2', x: e.x, y: GROUND - 130, size: 24, t: 0, life: 0.8 });
       Sound.play('crit');
@@ -1442,7 +1496,9 @@ function deckHud(m, list, s) {
   $('btnWeight' + s).disabled = !ready;
   $('btnWeight' + s).classList.toggle('ready', ready);
   for (const c of list) {
-    c.b.disabled = !m.canSummon(c.u);
+    const boom = !duel && !!c.u.blast && !!battle.blaster(c.u);   // 戦場にいる自爆できる文具は、押すと爆発
+    c.b.classList.toggle('blast', boom);
+    c.b.disabled = !boom && !m.canSummon(c.u);
     c.cool.style.height = Math.min(100, (m.cooldown[c.u.id] || 0) / m.cdOf(c.u) * 100) + '%';
   }
 }

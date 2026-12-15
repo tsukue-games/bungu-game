@@ -68,6 +68,24 @@ class Battle {
     this.events.push({ type: 'summon', id: def.id });
     return true;
   }
+  /* 自爆できる文具（def.blast）が戦場にいれば、いちばん前の1体を返す */
+  blaster(def) {
+    if (!def.blast || this.result || this.looking()) return null;
+    let f = null;
+    for (const o of this.fighters) if (o.side === 1 && o.hp > 0 && o.def.id === def.id && (!f || o.x > f.x)) f = o;
+    return f;
+  }
+  /* 自爆：いちばん前の1体が爆発して、まわり（blastR）の敵全員に blast のダメージ。砦には当たらない。
+     爆発した文具はやられる（復活もしない）。爆発しなかったら false */
+  detonate(def) {
+    const f = this.blaster(def);
+    if (!f) return false;
+    const foes = this.fighters.filter(o => o.side === -1 && o.hp > 0 && Math.abs(o.x - f.x) <= def.blastR);
+    for (const o of foes) this.damage(o, def.blast);
+    f.hp = 0; f.revived = true;
+    this.events.push({ type: 'blast', x: f.x, id: def.id, n: foes.length, damage: def.blast, r: def.blastR });
+    return true;
+  }
   canUpgradeNote() {
     return !this.result && this.noteLv < RULES.noteCost.length && this.idea >= this.noteCost();
   }
@@ -465,7 +483,7 @@ function openDrawer(owned, levels, rnd, opt) {
   for (const r of [7, 6, 4, 3, 2]) if (rate[r]) { if (roll < rate[r]) { rank = r; break; } roll -= rate[r]; }
   rank = least === 6 ? 6 : Math.max(rank, least);       // 限定確定のときは、選んだ限定キャラだけ
   const ok = u => (levels[u.id] || 1) < RULES.maxLevel || !owned.includes(u.id);
-  const pool = r => UNITS.filter(u => (r === 1 ? !u.drawer && !u.event && owned.includes(u.id) : u.drawer === r) && (!u.months || limited.includes(u.id)) && ok(u));
+  const pool = r => UNITS.filter(u => (r === 1 ? !u.drawer && !u.event && owned.includes(u.id) : u.drawer === r) && !u.course && (!u.months || limited.includes(u.id)) && ok(u));   // course：コースのごほうびの文具は出ない
   // その種類がぜんぶ最大Lvなら、近い上の種類、次に下の種類から出す
   // 虹色のひきだしは、伝説レアが全員最大Lvなら限定から（限定が全員最大なら伝説レアから）
   const order = rainbow ? [rank, 13 - rank, 4, 3, 2, 1] : [rank, ...[2, 3, 4].filter(r => r > rank), ...[4, 3, 2, 1].filter(r => r < rank), 6];
