@@ -10,7 +10,7 @@ const unitMap = new Map(UNITS.map(u => [u.id, u])), unitOf = id => unitMap.get(i
 const SAVE_KEY = 'bungu-sensen-v2', OLD_KEY = 'bungu-sensen-v1';
 const newSave = () => ({ cleared: 0, stickers: 0, levels: {}, owned: [], team: [], pulls: 0, foe: 1, allEvents: false, gachaEvent: '',
   sup: 0,                                              // 超スーパー激ムズコースの進み
-  rainbow: 0,                                          // 虹色シール。運営からだけ届き、虹色のひきだしを引くのに使う
+  rainbow: 0,                                          // 虹色チケット。運営からだけ届き、虹色のひきだしを引くのに使う
   rebel: 0, holy: 0,                                   // 神への反逆編と、聖夜の破壊神の進み（rebel.js）
   godForm: 0, godSkin: false,                          // 破壊の神の姿（1=反乱した破壊神）と、クリスマスの衣装を着ているか
   wait: 0,                                             // 前の版で、章のボスを倒して止まっていたステージ（boss.js の openWaiting が開く）
@@ -515,7 +515,7 @@ function renderDrawer() {
   const G = GACHAS[gachaNo], free = isFree(), e = gachaEventNow(), rate = ratesNow();
   gachaBanner();
   $('gachaRanks').replaceChildren(...GACHAS.map((x, i) => {
-    const b = button(`${x.name}<small>1回 ${x.rainbow ? '虹色シール' : 'シール'}${x.cost}枚</small>`, () => { gachaNo = i; $('pulled').replaceChildren(); renderDrawer(); }, x.id);
+    const b = button(`${x.name}<small>1回 ${x.rainbow ? '虹色チケット' : 'シール'}${x.cost}枚</small>`, () => { gachaNo = i; $('pulled').replaceChildren(); renderDrawer(); }, x.id);
     b.setAttribute('aria-pressed', i === gachaNo); b.disabled = pulling;
     return b;
   }));
@@ -525,13 +525,14 @@ function renderDrawer() {
   $('btnPull1').disabled = pulling || (!free && save.stickers < G.cost);
   $('btnPull10').disabled = pulling || save.stickers < price10(G);
   if (G.rainbow) {
-    $('btnPull1').textContent = `1回引く（虹色シール${G.cost}枚）`; $('btnPull10').textContent = `10連で引く（虹色シール${G.cost10}枚）`;
+    $('btnPull1').textContent = `1回引く（虹色チケット${G.cost}枚）`; $('btnPull10').textContent = `10連で引く（虹色チケット${G.cost10}枚）`;
     $('btnPull1').disabled = pulling || save.rainbow < G.cost; $('btnPull10').disabled = pulling || save.rainbow < G.cost10;
   }
   $('limited').replaceChildren(...limitedNow().sort((a, b) => b.drawer - a.drawer).map(limitedCard));
   $('btnPullS').textContent = `超激レア以上確定（シール${RULES.drawerCostS}枚）`;
   $('btnPullS').disabled = pulling || save.stickers < RULES.drawerCostS;
-  $('pullNote').textContent = G.rainbow ? `あなたの虹色シール：${save.rainbow}枚。虹色シールは、運営からだけもらえます。限定と伝説レアは、季節に関係なく全員が出ます（秘伝レアは出ません）。` : `10連は、${RANK[G.sure]}以上が1つ必ず出ます。シールはステージのごほうびで集まります（課金はありません）。`;
+  $('btnPullS').hidden = !!G.rainbow;                  // 虹色のひきだしは、チケットだけ。シールで引くボタンは出さない
+  $('pullNote').textContent = G.rainbow ? `あなたの虹色チケット：${save.rainbow}枚。このひきだしは虹色チケットだけで引けます（シールでは引けません）。チケットは運営からだけもらえます。限定と伝説レアは、季節に関係なく全員が出ます（秘伝レアは出ません）。` : `10連は、${RANK[G.sure]}以上が1つ必ず出ます。シールはステージのごほうびで集まります（課金はありません）。`;
   $('rates').innerHTML = [7, 6, 4, 3, 2, 1].filter(r => rate[r]).map(r => `<tr><td><strong>${RANK[r]}</strong></td><td>${Number(rate[r].toFixed(3))}%${r === 7 && !G.rainbow ? '（1体ごとに10万回に1回）' : ''}${r !== 7 && rate[r] > G.rate[r] ? ' <b class="upMark">アップ中</b>' : ''}</td><td>${r === 1 ? 'ステージで仲間になった文具' : someNames(r === 6 ? (G.rainbow ? UNITS : limitedNow()).filter(isLimited) : r === 7 ? (G.rainbow ? UNITS.filter(u => u.drawer === 7) : legendsNow()) : UNITS.filter(u => u.drawer === r))}</td></tr>`).join('');
 }
 /* 今月の限定キャラの紹介 */
@@ -546,7 +547,7 @@ function limitedCard(u) {
 function pull(times, least, only) {
   if (pulling) return;
   const G = GACHAS[gachaNo], e = gachaEventNow(), ten = times === 10;
-  const rb = !!G.rainbow && !only && !least;          // 虹色シールで引く
+  const rb = !!G.rainbow && !only && !least;          // 虹色チケットで引く
   const cost = rb ? (ten ? G.cost10 : G.cost) : only ? RULES.drawerCostL : least ? RULES.drawerCostS : ten ? price10(G) : isFree() ? 0 : G.cost;
   if ((rb ? save.rainbow : save.stickers) < cost) return;
   const prizes = [], count = ten ? (rb ? 10 : times10()) : times;
@@ -620,7 +621,7 @@ function renderSlots() {
   }));
 }
 function useSave(data, message) {
-  const giftNo = save.giftNo, rainbow = save.rainbow;  // 前の記録に戻しても、贈り物を二重に受け取らない。虹色シールも今の数のまま（引き直しはできない）
+  const giftNo = save.giftNo, rainbow = save.rainbow;  // 前の記録に戻しても、贈り物を二重に受け取らない。虹色チケットも今の数のまま（引き直しはできない）
   save = cleanSave(data); save.giftNo = giftNo; save.rainbow = rainbow; if (!player.boss) dropAdmin();
   tidySave(); store(); openTab('stage'); labelStart(); renderSlots(); sayS(message);
 }
@@ -767,7 +768,7 @@ $('clearGo').onclick = () => {
   const text = !has ? `「${u.name}」が仲間になりました` : !L.up ? `${nameOf(u)}は、もう仲間です（Lvを上げるときは「ふつう」か「むずかしい」）` : full ? `${nameOf(u)}は、もう最大Lvです` : `${nameOf(u)}のLvが${L.up}上がりました`;
   adminDo(`${ev.name}の「${L.name}」をクリアにしました。${text}`, () => { if (!has) joinUnit(u.id); else if (L.up) save.levels[u.id] = Math.min(RULES.maxLevel, levelOf(u.id) + L.up); });
 };
-$('adminRainbow').onclick = () => adminDo('虹色シールを10枚もらいました', () => { save.rainbow = Math.min(99999, save.rainbow + 10); });
+$('adminRainbow').onclick = () => adminDo('虹色チケットを10枚もらいました', () => { save.rainbow = Math.min(99999, save.rainbow + 10); });
 $('adminUnits').onclick = () => adminDo('全文具が仲間になりました', () => UNITS.forEach(u => { if (!save.owned.includes(u.id)) joinUnit(u.id); }));
 $('adminLevels').onclick = () => adminDo('仲間の文具を最大レベルにしました', () => save.owned.forEach(id => { save.levels[id] = RULES.maxLevel; }));
 $('adminMedals').onclick = () => adminDo('はなまるメダル50枚と、金のメダル10枚をもらいました', () => { save.medals = Math.min(99999, save.medals + 50); save.gold = Math.min(99999, save.gold + 10); });
@@ -941,7 +942,7 @@ function endStory() {
 $('btnStart').onclick = () => { Sound.start(); if (player.id) show('prep'); else openEnter(false); };
 $('btnTitle').onclick = () => show('title');
 $('btnReset').onclick = () => {
-  if (confirm('クリア記録・仲間・レベルをすべて消します。よろしいですか？')) { save = { ...newSave(), giftNo: save.giftNo, rainbow: save.rainbow }; tidySave(); store(); openTab('stage'); }   // 虹色シールは消さない
+  if (confirm('クリア記録・仲間・レベルをすべて消します。よろしいですか？')) { save = { ...newSave(), giftNo: save.giftNo, rainbow: save.rainbow }; tidySave(); store(); openTab('stage'); }   // 虹色チケットは消さない
 };
 $('btnPause').onclick = () => togglePause();
 $('btnNote').onclick = () => battle && !paused && me().upgradeNote();

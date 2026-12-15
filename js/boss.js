@@ -30,7 +30,7 @@ async function readNews() {
   if (!id || mode === 'local' || player.kicked) return;
   let d;
   try {
-    const r = await tell(mode, 'news', { token, seen: save.giftNo, kinds: 2 });   // kinds:2 … 虹色シールも受け取れる版
+    const r = await tell(mode, 'news', { token, seen: save.giftNo, kinds: 2 });   // kinds:2 … 虹色チケットも受け取れる版
     if (player.id !== id || player.token !== token) return;      // 待っている間に人が代わった
     if (r.status === 401) return kickOut();
     if (!r.ok) return;
@@ -46,7 +46,7 @@ async function readNews() {
     save.giftNo = Math.max(...gifts.map(g => g.id));
     save.stickers = Math.min(9999999, save.stickers + sum); save.rainbow = Math.min(99999, save.rainbow + rain);
     store(); Sound.play('note');
-    notice([sum && `シールが${sum}枚`, rain && `虹色シールが${rain}枚`].filter(Boolean).join('、') + 'とどいた！');
+    notice([sum && `シールが${sum}枚`, rain && `虹色チケットが${rain}枚`].filter(Boolean).join('、') + 'とどいた！');
   }
   const before = JSON.stringify([world.gacha, world.season, world.double, worldOn()]);
   world = { ...d.world, until: Date.now() + d.world.left * 1000 };
@@ -120,11 +120,11 @@ async function openBoss() {
   $('peopleCount').textContent = `${d.count}人`;
   $('people').replaceChildren(...d.list.map(p => {
     const row = el('div', 'person');
-    row.append(el('div', '', `<strong>No.${Number(p.no)}${p.me ? '（あなた）' : ''}</strong><small>ステージ${Number(p.cleared) || 0}・授業中${Number(p.story) || 0}・シール${Number(p.stickers) || 0}枚・虹色${Number(p.rainbow) || 0}枚<br>最後に遊んだ日：${p.at ? dateText(p.at * 1000) : 'まだ記録なし'}</small>`), button('送る', () => sendGift(p.no)));
+    row.append(el('div', '', `<strong>No.${Number(p.no)}${p.me ? '（あなた）' : ''}</strong><small>ステージ${Number(p.cleared) || 0}・授業中${Number(p.story) || 0}・シール${Number(p.stickers) || 0}枚・虹色チケット${Number(p.rainbow) || 0}枚<br>最後に遊んだ日：${p.at ? dateText(p.at * 1000) : 'まだ記録なし'}</small>`), button('送る', () => sendGift(p.no)));
     return row;
   }));
 }
-const giftRainbow = () => $('giftRainbow').checked, giftName = () => giftRainbow() ? '虹色シール' : 'シール';
+const giftRainbow = () => $('giftRainbow').checked, giftName = () => giftRainbow() ? '虹色チケット' : 'シール';
 const giftCount = () => { const n = Math.floor(Number($('giftN').value.normalize('NFKC'))), max = giftRainbow() ? 1000 : 100000; if (n >= 1 && n <= max) return n; sayB(`${giftName()}の数は、1〜${max}で入れてください。`); return 0; };
 async function sendGift(to) {
   const n = giftCount();
