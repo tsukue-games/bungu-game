@@ -8,7 +8,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="文具戦線">
 <title>つくえの文具戦線</title>
-<link rel="stylesheet" href="css/game.css?v=64">
+<link rel="stylesheet" href="css/game.css?v=66">
 </head>
 <body>
 
@@ -227,8 +227,6 @@
     <div id="adminHome">
     <h3>シールをもらう</h3>
     <div class="row"><button data-gift="100">+100</button><button data-gift="1000">+1000</button><button data-gift="10000">+10000</button><button id="adminRainbow" class="rainbowBtn">虹色チケット+10</button></div>
-    <h3>敵の強さ（ごほうびのシールも同じ倍率）</h3>
-    <div class="row" id="foeModes"></div>
     <h3>ガチャのイベント</h3>
     <div class="row" id="gachaModes"></div>
     <h3>まとめて開放</h3>
@@ -236,6 +234,9 @@
     <h3>選んだ場所をクリア</h3>
     <div class="row clearPick"><select id="clearPlace" aria-label="クリアする場所"></select><select id="clearUpTo" aria-label="どこまでクリアするか"></select><button id="clearGo">クリアにする</button></div>
     <p class="note">季節のイベントは、クリアすると限定の文具が仲間になります（仲間のときは「ふつう」「むずかしい」でLvが上がります）。シールは増えません。</p>
+    <h3>キャラと形態を選ぶ</h3>
+    <div class="row clearPick"><select id="pickUnit" aria-label="キャラ"></select><select id="pickForm" aria-label="形態"></select><button id="pickGo">この姿で仲間にする</button></div>
+    <p class="note">まだ仲間でないキャラは、仲間になります。はじめの姿にするとLv4まで、第二形態はLv5以上、第三形態から先はLv10になります。</p>
     </div>
     <div class="row end"><button id="adminClose2" class="primary">閉じる</button><button id="adminOut">管理者モードを終える</button></div>
   </div>
@@ -285,20 +286,20 @@
 </dialog>
 <p id="notice" role="status" hidden></p>
 
-<script src="js/data.js?v=64"></script>
-<script src="js/engine.js?v=64"></script>
-<script src="js/versus.js?v=64"></script>
-<script src="js/sprites.js?v=64"></script>
-<script src="js/crowd.js?v=64"></script>
-<script src="js/sound.js?v=64"></script>
-<script src="js/story.js?v=64"></script>
-<script src="js/super.js?v=64"></script>
-<script src="js/rebel.js?v=64"></script>
-<script src="js/main.js?v=64"></script>
-<script src="js/evolve.js?v=64"></script>
-<script src="js/duel.js?v=64"></script>
-<script src="js/boss.js?v=64"></script>
-<script src="js/feedback.js?v=64"></script>
-<script src="js/account.js?v=64"></script>
+<script src="js/data.js?v=66"></script>
+<script src="js/engine.js?v=66"></script>
+<script src="js/versus.js?v=66"></script>
+<script src="js/sprites.js?v=66"></script>
+<script src="js/crowd.js?v=66"></script>
+<script src="js/sound.js?v=66"></script>
+<script src="js/story.js?v=66"></script>
+<script src="js/super.js?v=66"></script>
+<script src="js/rebel.js?v=66"></script>
+<script src="js/main.js?v=66"></script>
+<script src="js/evolve.js?v=66"></script>
+<script src="js/duel.js?v=66"></script>
+<script src="js/boss.js?v=66"></script>
+<script src="js/feedback.js?v=66"></script>
+<script src="js/account.js?v=66"></script>
 </body>
 </html>
