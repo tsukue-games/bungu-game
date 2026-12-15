@@ -620,7 +620,9 @@ function eventStage(ev, d) {
 const GACHAS = [
   { id: 'copper', name: '銅のひきだし', cost: 10,  cost10: 90,  sure: 2, rate: { 1: 55.998, 2: 30, 3: 10, 4: 3, 6: 1, 7: 0.002 }, note: 'シールが少なくても引ける。今いる文具のレベル上げにも。' },
   { id: 'silver', name: '銀のひきだし', cost: 30,  cost10: 270, sure: 3, rate: { 2: 50.998, 3: 35, 4: 11, 6: 3, 7: 0.002 }, note: 'レア以上しか出ない。仲間を増やしたいときに。' },
-  { id: 'gold',   name: '金のひきだし', cost: 100, cost10: 900, sure: 4, rate: { 3: 54.998, 4: 35, 6: 10, 7: 0.002 }, note: '激レア以上しか出ない。超激レアや限定をねらうなら、ここ。' }
+  { id: 'gold',   name: '金のひきだし', cost: 100, cost10: 900, sure: 4, rate: { 3: 54.998, 4: 35, 6: 10, 7: 0.002 }, note: '激レア以上しか出ない。超激レアや限定をねらうなら、ここ。' },
+  // 虹色シールで引く。限定と伝説レアだけ（季節に関係なく全員）。秘伝レアは出ない。イベントの割引や確率アップはない
+  { id: 'rainbow', name: '虹色のひきだし', rainbow: true, cost: 1, cost10: 10, sure: 6, rate: { 6: 90, 7: 10 }, note: '虹色シールで引く。限定か伝説レアだけが出る。' }
 ];
 /* ガチャのイベント。上から順に見て、今日の日付に合う最初の1つが開かれる
    month:その月だけ（無ければ毎月） / from〜to:日 / up:確率の倍率 / allLimited:限定キャラが全員出る
@@ -640,6 +642,7 @@ const LEGEND = 0.001;
 /* イベントをふくめた確率。増えたぶんは、いちばん下のランクから引く。
    legends：いま出る伝説レアの数。季節限定が加わっても、1体ごとの確率は変わらない */
 function gachaRates(gacha, event, legends = UNITS.filter(u => u.drawer === 7 && !u.months).length) {
+  if (gacha.rainbow) return { ...gacha.rate };              // 虹色のひきだしは、いつも同じ確率
   const rate = { ...gacha.rate }, low = Math.min(...Object.keys(rate));
   for (const k in (event && event.up) || {}) if (rate[k]) { const add = rate[k] * (event.up[k] - 1); rate[k] += add; rate[low] -= add; }
   const more = LEGEND * legends - rate[7]; rate[7] += more; rate[low] -= more;

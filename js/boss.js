@@ -30,7 +30,7 @@ async function readNews() {
   if (!id || mode === 'local' || player.kicked) return;
   let d;
   try {
-    const r = await tell(mode, 'news', { token, seen: save.giftNo });
+    const r = await tell(mode, 'news', { token, seen: save.giftNo, kinds: 2 });   // kinds:2 … 虹色シールも受け取れる版
     if (player.id !== id || player.token !== token) return;      // 待っている間に人が代わった
     if (r.status === 401) return kickOut();
     if (!r.ok) return;
@@ -41,12 +41,12 @@ async function readNews() {
   player.no = d.no; player.boss = !!d.boss; player.mail = player.boss && Number(d.mail) || 0; player.reply = Number(d.reply) || 0;
   const reset = !player.boss && dropAdmin();                    // 管理者モードは、運営だけのもの
   if (reset) store();
-  const gifts = d.gifts.filter(g => g.id > save.giftNo), sum = gifts.reduce((a, g) => a + g.n, 0);
+  const gifts = d.gifts.filter(g => g.id > save.giftNo), total = rb => gifts.filter(g => !!g.rainbow === rb).reduce((a, g) => a + g.n, 0), sum = total(false), rain = total(true);
   if (gifts.length) {
     save.giftNo = Math.max(...gifts.map(g => g.id));
-    save.stickers = Math.min(9999999, save.stickers + sum);
+    save.stickers = Math.min(9999999, save.stickers + sum); save.rainbow = Math.min(99999, save.rainbow + rain);
     store(); Sound.play('note');
-    notice(`シールが${sum}枚とどいた！`);
+    notice([sum && `シールが${sum}枚`, rain && `虹色シールが${rain}枚`].filter(Boolean).join('、') + 'とどいた！');
   }
   const before = JSON.stringify([world.gacha, world.season, world.double, worldOn()]);
   world = { ...d.world, until: Date.now() + d.world.left * 1000 };
@@ -106,7 +106,7 @@ async function askBoss(name, body) {
   try {
     const r = await tell(player.mode, name, { token: player.token, ...body }), d = await r.json();
     if (r.ok) return d;
-    sayB(d.error === 'pass' ? 'そのパスワードの人は見つかりません。シールは送っていません。' : d.error === 'wait' ? `間違いが続いたので、あと${d.wait}秒待ってください。` : d.error === 'gone' ? 'そのフィードバックは、もう消されています。' : r.status === 403 ? 'このアカウントでは使えません。' : r.status === 401 ? 'いったん終わりました。もう一度入ってください。' : 'うまくいきませんでした。数や選び方を確かめてください。');
+    sayB(d.error === 'pass' ? 'そのパスワードの人は見つかりません。何も送っていません。' : d.error === 'wait' ? `間違いが続いたので、あと${d.wait}秒待ってください。` : d.error === 'gone' ? 'そのフィードバックは、もう消されています。' : r.status === 403 ? 'このアカウントでは使えません。' : r.status === 401 ? 'いったん終わりました。もう一度入ってください。' : 'うまくいきませんでした。数や選び方を確かめてください。');
   } catch (e) { sayB('つながりませんでした。少し待って、もう一度試してください。'); }
   return null;
 }
@@ -120,18 +120,20 @@ async function openBoss() {
   $('peopleCount').textContent = `${d.count}人`;
   $('people').replaceChildren(...d.list.map(p => {
     const row = el('div', 'person');
-    row.append(el('div', '', `<strong>No.${Number(p.no)}${p.me ? '（あなた）' : ''}</strong><small>ステージ${Number(p.cleared) || 0}・授業中${Number(p.story) || 0}・シール${Number(p.stickers) || 0}枚<br>最後に遊んだ日：${p.at ? dateText(p.at * 1000) : 'まだ記録なし'}</small>`), button('送る', () => sendGift(p.no)));
+    row.append(el('div', '', `<strong>No.${Number(p.no)}${p.me ? '（あなた）' : ''}</strong><small>ステージ${Number(p.cleared) || 0}・授業中${Number(p.story) || 0}・シール${Number(p.stickers) || 0}枚・虹色${Number(p.rainbow) || 0}枚<br>最後に遊んだ日：${p.at ? dateText(p.at * 1000) : 'まだ記録なし'}</small>`), button('送る', () => sendGift(p.no)));
     return row;
   }));
 }
-const giftCount = () => { const n = Math.floor(Number($('giftN').value.normalize('NFKC'))); if (n >= 1 && n <= 100000) return n; sayB('シールの数は、1〜100000で入れてください。'); return 0; };
+const giftRainbow = () => $('giftRainbow').checked, giftName = () => giftRainbow() ? '虹色シール' : 'シール';
+const giftCount = () => { const n = Math.floor(Number($('giftN').value.normalize('NFKC'))), max = giftRainbow() ? 1000 : 100000; if (n >= 1 && n <= max) return n; sayB(`${giftName()}の数は、1〜${max}で入れてください。`); return 0; };
 async function sendGift(to) {
   const n = giftCount();
   if (!n) return;
-  if (!confirm(to ? `No.${to} の人に、シールを${n}枚送りますか？` : `全員に、シールを${n}枚ずつ送りますか？`)) return;
-  const d = await askBoss('gift', { to, n });
+  const name = giftName(), rainbow = giftRainbow();
+  if (!confirm(to ? `No.${to} の人に、${name}を${n}枚送りますか？` : `全員に、${name}を${n}枚ずつ送りますか？`)) return;
+  const d = await askBoss('gift', { to, n, rainbow });
   if (!d) return;
-  sayB(to ? `No.${to} の人に、シール${n}枚を送りました。` : `全員（${d.count}人）に、シール${n}枚ずつを送りました。`);
+  sayB(to ? `No.${to} の人に、${name}${n}枚を送りました。` : `全員（${d.count}人）に、${name}${n}枚ずつを送りました。`);
   readNews();
 }
 /* 相手のパスワードで送る。インターネット版では、入るときと同じく、計算した形だけを送る */
@@ -140,13 +142,14 @@ async function sendByPass() {
   const n = giftCount(), pass = tidyPass($('giftPass').value), size = [...pass].length;
   if (!n || giving) return;
   if (size < PASS_MIN || size > PASS_MAX) return sayB(`相手のパスワードを入れてください（${PASS_MIN}〜${PASS_MAX}文字）。`);
-  if (!confirm(`このパスワードの人に、シールを${n}枚送りますか？`)) return;
+  const name = giftName(), rainbow = giftRainbow();
+  if (!confirm(`このパスワードの人に、${name}を${n}枚送りますか？`)) return;
   giving = true; sayB('送っています…');
-  const d = await askBoss('gift', { n, ...(player.mode === 'cloud' ? { key: await cloudKey(pass) } : { pass }) });
+  const d = await askBoss('gift', { n, rainbow, ...(player.mode === 'cloud' ? { key: await cloudKey(pass) } : { pass }) });
   giving = false;
   if (!d) return;
   $('giftPass').value = '';
-  sayB(`No.${d.no} の人に、シール${n}枚を送りました。`);
+  sayB(`No.${d.no} の人に、${name}${n}枚を送りました。`);
   readNews();
 }
 function markWorld() {

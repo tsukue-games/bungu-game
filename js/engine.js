@@ -455,14 +455,15 @@ function autoPlay(b, seat, team, side) {
    opt.rate:出やすさ / opt.least:最低でもこのレア度（確定枠で使う）
    opt.limited:いま出る限定キャラ（季節限定の伝説レアも） / opt.pick:出やすくする属性 */
 function openDrawer(owned, levels, rnd, opt) {
-  const { rate = GACHAS[0].rate, least = 1, limited = [], pick } = opt || {};
+  const { rate = GACHAS[0].rate, least = 1, limited = [], pick, rainbow } = opt || {};
   let roll = rnd() * 100, rank = Math.min(...Object.keys(rate));
   for (const r of [7, 6, 4, 3, 2]) if (rate[r]) { if (roll < rate[r]) { rank = r; break; } roll -= rate[r]; }
   rank = least === 6 ? 6 : Math.max(rank, least);       // 限定確定のときは、選んだ限定キャラだけ
   const ok = u => (levels[u.id] || 1) < RULES.maxLevel || !owned.includes(u.id);
   const pool = r => UNITS.filter(u => (r === 1 ? !u.drawer && !u.event && owned.includes(u.id) : u.drawer === r) && (!u.months || limited.includes(u.id)) && ok(u));
   // その種類がぜんぶ最大Lvなら、近い上の種類、次に下の種類から出す
-  const order = [rank, ...[2, 3, 4].filter(r => r > rank), ...[4, 3, 2, 1].filter(r => r < rank), 6];
+  // 虹色のひきだしは、伝説レアが全員最大Lvなら限定から（限定が全員最大なら伝説レアから）
+  const order = rainbow ? [rank, 13 - rank, 4, 3, 2, 1] : [rank, ...[2, 3, 4].filter(r => r > rank), ...[4, 3, 2, 1].filter(r => r < rank), 6];
   let list = [];
   for (const r of order) if (!list.length) list = pool(r);
   if (!list.length) return null;                     // すべて最大Lv
