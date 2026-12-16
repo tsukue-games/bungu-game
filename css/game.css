@@ -449,12 +449,12 @@ kbd { font: inherit; font-size: 11px; font-weight: 400; color: var(--dim); }
 /* 図かんの旅：地上編・地中編がふえて14章。広い画面は7つずつ2段、せまい画面は5つずつ */
 .chapterTabs.seven { grid-template-columns: repeat(7, minmax(0, 1fr)); }
 @media (max-width: 760px) { .chapterTabs.seven { grid-template-columns: repeat(5, minmax(0, 1fr)); } }
-/* 「テープのダンジョン」：ダンジョンの石の色と、虹色のテープ */
-.routes .tapedg { grid-column: 1 / -1; background: linear-gradient(100deg, #2a2238, #4a3a66 45%, #ff7ad9 72%, #ffd84d 86%, #6ee08a); color: #fff; text-shadow: 0 1px 2px rgba(0,0,0,.6); }
-.routes .tapedg:hover:not(:disabled), .routes .tapedg[aria-pressed=true], .routes .tapedg[aria-pressed=true]:hover { background: linear-gradient(100deg, #3a3050, #5a4a80 45%, #ff8ae0 72%, #ffe07a 86%, #8ef0a8); color: #fff; }
+/* 「色がない世界の文房具の世界へ」：白と黒と灰色だけ（色はつけない） */
+.routes .tapedg { grid-column: 1 / -1; background: linear-gradient(100deg, #1e1e1e, #4a4a4a 45%, #9a9a9a 75%, #f2f2f2); color: #fff; text-shadow: 0 1px 2px rgba(0,0,0,.8); }
+.routes .tapedg:hover:not(:disabled), .routes .tapedg[aria-pressed=true], .routes .tapedg[aria-pressed=true]:hover { background: linear-gradient(100deg, #2e2e2e, #5a5a5a 45%, #b0b0b0 75%, #ffffff); color: #fff; }
 .routes .tapedg:disabled { opacity: .6; }
-.skyLead.tapedg { border-color: #ff7ad9; background: linear-gradient(120deg, #2a2238, #4a3a66); }
-.skyLead.tapedg b { color: #ffe07a; }
+.skyLead.tapedg { border-color: #d8d8d8; background: linear-gradient(120deg, #222222, #4a4a4a); }
+.skyLead.tapedg b { color: #ffffff; }
 .skinPick { justify-content: flex-start; gap: 8px; } .skinPick button { color: var(--ink); } .skinPick [aria-pressed=true] { background: var(--yellow); }
 #god.rebel b { color: #ffc08a; }
 @media (max-width: 760px) { .chapterTabs.four { grid-template-columns: 1fr 1fr; } .skyLead { grid-template-columns: 72px minmax(0, 1fr); padding: 10px 12px; } .skyLead canvas { width: 72px; height: 72px; } #god b { text-align: center; } }
