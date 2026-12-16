@@ -376,6 +376,22 @@ const CHAPTERS = [
    waves: from秒に最初の1体、その後 every秒ごとに出る。max は出る数の上限。
    onHalf: 敵の拠点の体力が半分を切るか、味方が拠点の近く（RULES.bossNear）まで来たときに出る敵。 */
 const w = (e, from, every, max) => ({ e, from, every, max });
+/* ボスのいないステージにも、味方が砦に近づいたらボスを出す。出るのは、その章（per ステージずつ）の最後のボス。
+   章にボスがいなければ、いちばん近いステージのボス。s.guest にボスの名前を入れる。
+   そのボスは章の最後より弱い：GUEST_POW の [体力, 攻撃] の倍率。どの段にするかは pow（ステージごとに1文字、0〜8）で決める。
+   ボスのいなかったころにぎりぎり勝てたチームが、ボスが来ても勝てる段を、計算で1つずつ選んである */
+const GUEST_POW = [[0.4, 0.7], [0.25, 0.55], [0.15, 0.45], [0.1, 0.35], [0.06, 0.3], [0.04, 0.25], [0.025, 0.2], [0.015, 0.14], [0.01, 0.09]];
+function addGuests(list, per, pow = '') {
+  const bossOf = s => s.onHalf.find(e => ENEMIES[e] && ENEMIES[e].boss);
+  list.forEach((s, i) => {
+    if (bossOf(s)) return;
+    const c = Math.floor(i / per), mine = list.slice(c * per, c * per + per).map(bossOf).filter(Boolean);
+    let id = mine[mine.length - 1];
+    for (let d = 1; !id && d < list.length; d++) id = (list[i - d] && bossOf(list[i - d])) || (list[i + d] && bossOf(list[i + d]));
+    if (id) { s.guest = id; s.guestPow = GUEST_POW[+pow[i] || 0]; }
+  });
+  return list;
+}
 const STAGES = [
   { name: 'ゆうがたの落書き帳', sky: ['#f7d9b0', '#f2b98c'], width: 1300, baseHp: 500, mag: 1.0, reward: 10,
     tip: '壁役の「けしごむ番」を先に、うしろから「えんぴつ兵」を。',
@@ -643,6 +659,7 @@ for (const n in LATE) STAGES[n - 1].late = LATE[n];
 
 /* 章の最後のボスは、ほかの場所に出るときよりも強い。後ろの章ほど、倍率も大きくなる */
 STAGES.forEach((s, i) => { if (i % 5 === 4) { const c = Math.floor(i / 5); s.king = { hp: 1.5 + c * 0.12, atk: 1.15 + c * 0.03 }; } });
+addGuests(STAGES, 5, '0001000000' + '6040042280' + '0000000000' + '0000020210' + '1052020440' + '0000000010' + '2330000000');   // ボスの強さの段（ステージ1から10こずつ）
 
 /* 机の設備：シールで強くでき、どの戦闘でもずっと効く。step は1Lvごとの伸び */
 const UPGRADES = {
@@ -725,7 +742,7 @@ function eventStage(ev, d) {
   const L = EVENT_LEVELS[d], [a, b, c] = ev.foes;
   return { name: ev.name, sky: ev.sky, width: L.width, baseHp: L.baseHp, mag: d === 2 ? L.mag * (ev.ease || 1) : L.mag, tip: ev.story,
     waves: [w(a, 2, 5.5 - d * 0.5), w(b, 12, 16 - d * 1.5), ...(d ? [w(c, 24, 24 - d * 2)] : [])],
-    onHalf: [[a, a], [b, c, c], [ev.boss, a, a]][d] };
+    onHalf: [[a, a], [b, c, c], [ev.boss, a, a]][d], guest: d < 2 ? ev.boss : undefined };
 }
 
 /* ガチャのランク。上のランクほど値段が高く、良い文具が出やすい
@@ -822,4 +839,4 @@ function bigNum(n) {
   return text;
 }
 
-if (typeof module !== 'undefined') module.exports = { ALL, makeThird, THIRD, THIRD_COST, thirdCost, GACHAS, GACHA_EVENTS, gachaEventOn, pickTypeOn, gachaRates, SPECIAL, SPECIAL_TEXT, EVENTS, EVENT_LEVELS, eventStage, TYPES, matches, UNITS, ENEMIES, CHAPTERS, STAGES, RULES, RANK, UPGRADES, upgradeCost, ITEMS, FOE_MODES, powerOf, levelCost, MORE_FORMS, FORM_STICKERS, maxForm, formDef, formName, formLabel, formCost, bigNum, THIRD_HP, THIRD_ATK };
+if (typeof module !== 'undefined') module.exports = { addGuests, GUEST_POW, ALL, makeThird, THIRD, THIRD_COST, thirdCost, GACHAS, GACHA_EVENTS, gachaEventOn, pickTypeOn, gachaRates, SPECIAL, SPECIAL_TEXT, EVENTS, EVENT_LEVELS, eventStage, TYPES, matches, UNITS, ENEMIES, CHAPTERS, STAGES, RULES, RANK, UPGRADES, upgradeCost, ITEMS, FOE_MODES, powerOf, levelCost, MORE_FORMS, FORM_STICKERS, maxForm, formDef, formName, formLabel, formCost, bigNum, THIRD_HP, THIRD_ATK };

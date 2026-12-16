@@ -275,7 +275,7 @@ function godHint() {
 }
 function foesBox(s) {
   const foes = el('div', 'foes');
-  for (const id of new Set([...s.waves.map(w => w.e), ...s.onHalf])) {
+  for (const id of new Set([...s.waves.map(w => w.e), ...s.onHalf, ...(s.guest ? [s.guest] : [])])) {
     const e = ENEMIES[id], d = el('div');
     d.append(icon(id));
     d.insertAdjacentHTML('beforeend', `${e.name}<br>${typeTag(e.type)}`);
@@ -323,7 +323,7 @@ function endEvent() {
 const foeName = () => FOE_MODES.find(m => m.mag === save.foe).name;
 /* 出撃メンバーの対応属性。このステージに出る属性だけを、はっきり見せる */
 function memberRows(s) {
-  const types = [...new Set([...s.waves.map(w => w.e), ...s.onHalf].flatMap(id => ENEMIES[id].type))];
+  const types = [...new Set([...s.waves.map(w => w.e), ...s.onHalf, ...(s.guest ? [s.guest] : [])].flatMap(id => ENEMIES[id].type))];
   return save.team.map(id => {
     const u = defOf(unitOf(id)), row = el('div', 'member');
     row.append(icon(id, formOf(id)), el('div', '', `${nameOf(unitOf(id))}<div class="aff">${affinityHtml(u, types)}${u.special ? ' ★ ' + typeTag([u.special.type], types) : ''}</div>`));

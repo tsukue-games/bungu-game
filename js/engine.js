@@ -220,17 +220,21 @@ class Battle {
       }
     }
     // 砦の体力が半分を切るか、味方が砦の近くまで来たら、ボス（待ち伏せの敵）が出る
-    const near = this.stage.onHalf.length && this.fighters.some(f => f.side === 1 && f.hp > 0 && f.x >= this.baseR - RULES.bossNear);
+    // ボスのいないステージでは、その章のボス（stage.guest）も少し弱くして出す
+    const guest = this.stage.guest && ENEMIES[this.stage.guest], ambush = guest ? [this.stage.guest, ...this.stage.onHalf] : this.stage.onHalf;
+    const near = ambush.length && this.fighters.some(f => f.side === 1 && f.hp > 0 && f.x >= this.baseR - RULES.bossNear);
     if (!this.halfDone && (this.enemyHp <= this.enemyMax / 2 || near)) {
       this.halfDone = true;
-      this.stage.onHalf.forEach((e, i) => {
+      ambush.forEach((e, i) => {
         this.addFighter(ENEMIES[e], -1, this.baseR - 25 - i * 14, this.foeMag);
-        const king = ENEMIES[e].boss && this.stage.king, f = this.fighters[this.fighters.length - 1];
+        const f = this.fighters[this.fighters.length - 1];
+        if (guest && i === 0) { const [h, a] = this.stage.guestPow || GUEST_POW[0]; f.maxHp *= h; f.hp = f.maxHp; f.atk *= a; f.calm = true; return; }   // calm：本気モードにならない
+        const king = ENEMIES[e].boss && this.stage.king;
         if (king) { f.maxHp *= king.hp; f.hp = f.maxHp; f.atk *= king.atk; f.last = !king.tough; }   // 章の最後のボス
       });
       // 登場の衝撃で味方を押し返す
       for (const f of this.fighters) if (f.side === 1 && f.x > this.baseR - 320) this.knock(f);
-      this.events.push({ type: 'alarm', boss: this.stage.onHalf.some(e => ENEMIES[e].boss) });
+      this.events.push({ type: 'alarm', boss: ambush.some(e => ENEMIES[e].boss) });
     }
   }
 
@@ -396,11 +400,12 @@ class Battle {
       const half = o.def.boss ? 0.4 : 1;             // ボスには効き目が短い
       if (d.slow) o.slow = Math.max(o.slow, d.slow * half);
       if (d.stop) o.stop = Math.max(o.stop, d.stop * half);
-      if (d.push && o.hp > 0 && !o.def.boss && Math.random() < d.push) this.knock(o);
+      if (d.push && !f.calm && o.hp > 0 && !o.def.boss && Math.random() < d.push) this.knock(o);   // 章のボスの代わりに来たボス（calm）は、吹き飛ばさない
     }
     if (this.baseInReach(f) && (d.area || !hit.length)) {
       const hurt = Math.min(this.baseMax, power * this.baseRate);
-      if (f.side === 1) this.enemyHp = Math.max(0, this.enemyHp - hurt);
+      // ボス（待ち伏せの敵）が出てくるまでは、砦は半分より下がらない。一気にこわして、ボスを出さずに勝つことはできない
+      if (f.side === 1) this.enemyHp = Math.max(this.halfDone ? 0 : Math.ceil(this.enemyMax / 2), this.enemyHp - hurt);
       else this.playerHp = Math.max(0, this.playerHp - hurt);
       this.events.push({ type: 'base', side: -f.side });
     }
@@ -435,7 +440,7 @@ class Battle {
     }
     if (o.hp <= 0) return;
     const rage = o.def.rage;
-    if (rage && !o.raged && o.hp <= o.maxHp * rage.at) {   // 本気モードに入る
+    if (rage && !o.raged && !o.calm && o.hp <= o.maxHp * rage.at) {   // 本気モードに入る
       o.raged = true; o.atk *= rage.power; o.stop = o.slow = 0;
       rage.call.forEach((id, i) => this.addFighter(ENEMIES[id], o.side, Math.min(this.baseR - 25, o.x + 20 + i * 24), this.foeMag));
       this.events.push({ type: 'rage', x: o.x, id: o.def.id });
