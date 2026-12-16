@@ -564,7 +564,7 @@ const DRAW = {
 
   nijitape(g, f) {                                     // プレイヤーが描いてくれた絵のとおり：にこちゃんマークのテープ台と、丸いテープ。色はぬらない（白と黒の線だけ）
     const a = f ? 3 : 0, W = '#ffffff';
-    g.save(); g.translate(0, -a);
+    g.save(); g.translate(0, -a); g.scale(-1, 1);                          // 左右を反対にして、にこちゃんマークを進む向き（敵のほう）に向ける
     g.lineWidth = 3; g.strokeStyle = INK; g.lineCap = g.lineJoin = 'round';
     const ring = (x, y, r) => { g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.fillStyle = W; g.fill(); g.stroke(); };
     ring(25, -38, 37); ring(25, -38, 11);                                    // 丸いテープと、まん中のあな
@@ -1391,7 +1391,7 @@ const EVO = {
   projector: [0, -68, 'crown'], safe: [0, -102, 'crown'], clock: [0, -88, 'crown'], lampking: [14, -110, 'crown'], trophy: [0, -110, 'star'],
   firstaid: [0, -84, 'star'], musicbox: [4, -108, 'crown'], typewriter: [-4, -104, 'star'], robot: [0, -106, 'crown'], telescope: [-4, -82, 'crown'],
   piggy: [22, -76, 'crown'], dictionary: [0, -108, 'crown'], rocket: [12, -80, 'star'], kaleid: [0, -82, 'star'], keysnake: [36, -100, 'crown'],
-  yotobari: [0, -138, 'star'], yukishiro: [0, -126, 'crown'], hoshiochi: [0, -122, 'crown'], randcut: [0, -128, 'star'], nijitape: [26, -100, 'star'], tablet: [0, -134, 'star'], monokeshi: [0, -122, 'crown'], sumiryu: [30, -160, 'star'], santafude: [-20, -154, 'star'],
+  yotobari: [0, -138, 'star'], yukishiro: [0, -126, 'crown'], hoshiochi: [0, -122, 'crown'], randcut: [0, -128, 'star'], nijitape: [-26, -100, 'star'], tablet: [0, -134, 'star'], monokeshi: [0, -122, 'crown'], sumiryu: [30, -160, 'star'], santafude: [-20, -154, 'star'],
   sakura: [0, -100, 'crown'], kabuto: [0, -100, 'star'], uchiwa: [0, -108, 'crown'], shiori: [0, -108, 'crown'], pumpkin: [-4, -84, 'crown'],
   tree: [0, -110, 'crown'], daruma: [0, -88, 'crown'], choco: [0, -94, 'crown']
 };
