@@ -562,19 +562,17 @@ const DRAW = {
     poly(g, [[-10, -92], [10, -92], [5, -134], [-5, -122]], '#dff6ff'); line(g, [[-10, -92], [-5, -122], [5, -134]], '#4aa3e0', 3); for (const y of [-102, -112]) line(g, [[-7, y + 3], [7, y - 3]], '#7fb6d9', 2);
   },
 
-  nijitape(g, f) {                                     // プレイヤーが描いてくれた絵のとおり：にこちゃんマークの四角いテープ台と、丸いテープ。虹色にぬってある
-    const a = f ? 3 : 0, R = ['#ff5a6a', '#ff9a3c', '#ffd84d', '#5fd07a', '#4aa8ff', '#8a6aff'];
+  nijitape(g, f) {                                     // プレイヤーが描いてくれた絵のとおり：にこちゃんマークのテープ台と、丸いテープ。色はぬらない（白と黒の線だけ）
+    const a = f ? 3 : 0, W = '#ffffff';
     g.save(); g.translate(0, -a);
-    for (let i = 0; i < R.length; i++) dot(g, 26, -48, 40 - i * 4, R[i]);   // 丸いテープ（虹色の輪）
-    dot(g, 26, -48, 16, '#fffdf6'); g.strokeStyle = INK; g.lineWidth = 3; g.beginPath(); g.arc(26, -48, 16, 0, 7); g.stroke(); g.beginPath(); g.arc(26, -48, 40, 0, 7); g.stroke();
-    g.save(); g.translate(-30, -42); g.rotate(-0.12);                       // 四角いテープ台
-    g.beginPath(); g.moveTo(-30, -30); g.lineTo(14, -32); g.lineTo(14, -18); g.lineTo(30, -14); g.lineTo(30, 30); g.lineTo(-28, 32); g.closePath(); g.save(); g.clip();
-    R.forEach((c, i) => { g.fillStyle = c; g.fillRect(-32 + i * 11, -34, 12, 70); }); g.restore();
-    g.strokeStyle = INK; g.lineWidth = 3; g.lineJoin = 'round'; g.beginPath(); g.moveTo(-30, -30); g.lineTo(14, -32); g.lineTo(14, -18); g.lineTo(30, -14); g.lineTo(30, 30); g.lineTo(-28, 32); g.closePath(); g.stroke();
-    box(g, -18, -4, 30, 26, 8, 'rgba(255,253,246,.85)');                     // にこちゃんマーク
-    dot(g, -9, 4, 2.8, INK); dot(g, 3, 4, 2.8, INK); g.beginPath(); g.arc(-3, 9, 7, 0.3, Math.PI - 0.3); g.stroke();
-    g.restore();
-    g.globalAlpha = 0.8; line(g, [[14, -84], [-14, -76]], '#dff6ff', 7); g.globalAlpha = 1;   // テープ台にかかるテープ
+    g.lineWidth = 3; g.strokeStyle = INK; g.lineCap = g.lineJoin = 'round';
+    const ring = (x, y, r) => { g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.fillStyle = W; g.fill(); g.stroke(); };
+    ring(25, -38, 37); ring(25, -38, 11);                                    // 丸いテープと、まん中のあな
+    const body = [[-62, -52], [-37, -61], [-11, -58], [-8, -30], [8, -4], [-46, 0]];   // テープ台
+    g.beginPath(); body.forEach((p, i) => i ? g.lineTo(p[0], p[1]) : g.moveTo(p[0], p[1])); g.closePath(); g.fillStyle = W; g.fill(); g.stroke();
+    line(g, [[-37, -61], [-30, -32], [-12, -35], [-11, -58]], INK, 3);       // テープを切るところ
+    dot(g, -41, -20, 2.6, INK); dot(g, -29, -20, 2.6, INK);                  // にこちゃんマーク
+    g.beginPath(); g.arc(-35, -16, 7, 0.35, Math.PI - 0.35); g.lineWidth = 2.5; g.stroke();
     g.restore();
   },
 
@@ -796,7 +794,7 @@ const DRAW = {
     g.restore();
   },
 
-  /* ---------- テープのダンジョンの敵（tape.js） ---------- */
+  /* ---------- 色がない世界の敵（tape.js） ---------- */
   tapebit(g, f) {                                      // ちぎれたテープのはしっこ。ぎざぎざの口
     const a = f ? 4 : -4; legs(g, f, -8, 8);
     g.save(); g.translate(0, -30); g.rotate(0.15 + a * 0.02);
@@ -1439,7 +1437,7 @@ function drawThirdFront(g, [x, y, kind]) {
   for (const [dx, dy, r] of [[-34, 18, 8], [36, 4, 10], [30, 46, 6]]) poly(g, [[x + dx, y + dy - r], [x + dx + r * 0.28, y + dy - r * 0.28], [x + dx + r, y + dy], [x + dx + r * 0.28, y + dy + r * 0.28], [x + dx, y + dy + r], [x + dx - r * 0.28, y + dy + r * 0.28], [x + dx - r, y + dy], [x + dx - r * 0.28, y + dy - r * 0.28]], '#fffbe0');
 }
 /* 第三形態の色。最初の対応属性の色を使う */
-const thirdColor = name => { const own = { nijitape: '#c040c0', tablet: '#1f8fd0', santafude: '#1f8f55', monokeshi: '#12805f', sumiryu: '#5a2fb8' }[name]; if (own) return own; const u = UNITS.find(x => x.id === name), t = u && (u.strong.length === ALL.length || u.guard.length === ALL.length ? null : u.strong[0] || u.guard[0]); return t ? { dust: '#7c86a8', wet: '#5b49b8', paper: '#c2902a', rubber: '#d8552b', hard: '#3a7fc0', fluff: '#d9539a' }[t] : '#b3261e'; };
+const thirdColor = name => { const own = { nijitape: '#4a4a4a', tablet: '#1f8fd0', santafude: '#1f8f55', monokeshi: '#12805f', sumiryu: '#5a2fb8' }[name]; if (own) return own; const u = UNITS.find(x => x.id === name), t = u && (u.strong.length === ALL.length || u.guard.length === ALL.length ? null : u.strong[0] || u.guard[0]); return t ? { dust: '#7c86a8', wet: '#5b49b8', paper: '#c2902a', rubber: '#d8552b', hard: '#3a7fc0', fluff: '#d9539a' }[t] : '#b3261e'; };
 
 /* 第四形態から先の色と、背中に広がる刃の輪。形態が上がるほど、刃が増えて大きくなる。最後は虹色 */
 const FORM_COLORS = [, , , '#ff7a2e', '#e8431c', '#e0b400', '#5a49d8', '#0f9fb0', '#27a35a', '#e0389a'];
@@ -1459,6 +1457,7 @@ function drawFormBack(g, evo) {
 /* 一度描いた絵は保存して使い回す（毎回描くより速い）。evo：0=最初の姿 1=第二形態 2=第三形態 3=第四形態 …。
    絵のある部分だけを切り取って持つので、たくさん並んでも軽い */
 const SPRITE = { size: 220, ox: 110, oy: 190, scale: 2 };
+const MONO = new Set(['nijitape']);                   // プレイヤーの絵のとおり、色をつけないキャラ
 const spriteCache = new Map(), SPRITE_MAX = 180;      // 古いものから捨てて、メモリを使いすぎないようにする
 const spriteKey = (name, f, evo) => name + (f ? 1 : 0) + 'e' + (Number(evo) || 0);
 let sketch = null;                                    // 下書き用の画用紙（1枚を使い回す）
@@ -1495,6 +1494,11 @@ function sprite(name, f, evo) {
   if (third) { ring(shape(color), 19); ring(shape('#ffd95a'), 14); } else if (evo) ring(shape('#f4c542'), 12);
   ring(shape('#fffdf6'), 7);
   cut(o, 0, 0);
+  if (MONO.has(name)) {                                // 色をつけないキャラは、進化のかざりもふくめて白黒（灰色）にする
+    const im = o.getImageData(0, 0, w, h), d = im.data;
+    for (let i = 0; i < d.length; i += 4) { const v = Math.round(d[i] * 0.3 + d[i + 1] * 0.59 + d[i + 2] * 0.11); d[i] = d[i + 1] = d[i + 2] = v; }
+    o.putImageData(im, 0, 0);
+  }
   const made = { img, x: (x0 - pad) / k - SPRITE.ox, y: (y0 - pad) / k - SPRITE.oy, w: w / k, h: h / k };
   spriteCache.set(key, made);
   if (spriteCache.size > SPRITE_MAX) spriteCache.delete(spriteCache.keys().next().value);
