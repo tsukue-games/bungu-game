@@ -86,6 +86,10 @@ const UNITS = [
      戦場にいるときに、もう一度カードを押すと自爆する（blast：周りの敵へのダメージ、blastR：とどく広さ。engine.js の detonate） */
   { id: 'tablet', name: 'デジタル！タブレット', evo: '超デジタル！タブレット', cost: 2200, hp: 3200, atk: 1800, range: 350, speed: 50, interval: 2.6, windup: 0.4, kb: 2, cd: 60, drawer: 6, course: 'digi', area: true, fx: 'flash', shout: 'フラッシュライト', blast: 6e6, blastR: 320,
     note: 'デジタルの世界から来たタブレット。カメラのフラッシュライトで、遠くの敵をまとめて照らす。戦場にいるときに、もう一度カードを押すと大爆発！ 周りの敵に600万ダメージ。そのかわり、自分はやられてしまう。' },
+  /* プレイヤーが考えた伝説レア。テープのダンジョン（tape.js）を5ステージともクリアすると仲間になる。ガチャには出ない。
+     ランドセルカッターより少し強い（どの姿でも、体力と攻撃がおよそ1.1倍）。遠くからだけ攻撃する */
+  { id: 'nijitape', name: '巻け！みんなで力をあわせて！', evo: '超巻け！みんなで力をあわせて！', cost: 2500, hp: 1925, atk: 3300, range: 420, speed: 70, interval: 2, windup: 0.35, kb: 2, cd: 60, drawer: 7, course: 'tapedg', area: true, stop: 1, lastCut: 5, fx: 'tape', shout: 'セロハンテープ・ぐるぐる巻き',
+    note: 'はじめてプレイヤーが作ったキャラ。にこにこ顔の、虹色のテープ台。セロハンテープを遠くまでのばして、敵をぐるぐる巻きにしてやっつける。近よらずに、遠くからだけ攻撃する。' },
 
   /* 秘伝：ガチャからは出ない。超スーパー激ムズコースを7つともクリアすると仲間になる、いちばん強い文具 */
   { id: 'sumiryu', name: '秘伝の巻物 スミリュウ', evo: '秘伝奥義の巻物 スミリュウ', cost: 5000, hp: 1e9, atk: 100000, range: 420, speed: 60, interval: 2.5, windup: 0.6, kb: 0, cd: 150, drawer: 8, area: true, crit: 0.3, stop: 1, revive: true, lastCut: 1, fx: 'night', shout: '秘伝・墨龍破', note: '古い巻物に封じられていた、墨の龍。ひと吹きで戦場を墨に染め、どんなよごれも消し飛ばす。' },
@@ -140,7 +144,7 @@ const AFFINITY = {
   yukishiro:{ strong: ['dust', 'paper', 'fluff'] },
   hoshiochi:{ strong: ['rubber', 'hard'], guard: ALL },
   tablet:   { strong: ALL },
-  santafude: { strong: ALL }, randcut: { strong: ALL }, monokeshi: { guard: ALL }, sumiryu: { strong: ALL, guard: ALL },
+  santafude: { strong: ALL }, randcut: { strong: ALL }, nijitape: { strong: ALL }, monokeshi: { guard: ALL }, sumiryu: { strong: ALL, guard: ALL },
   sakura: { strong: ['fluff'] },
   kabuto: { strong: ['paper'], guard: ['hard'] },
   uchiwa: { strong: ['wet', 'dust'] },
@@ -257,6 +261,7 @@ const THIRD = {
   hoshiochi: ['銀河の核 ホシオチ・極', { stop: 1, bossKill: 2 }],
   tablet: ['神デジタル！タブレット', { reach: 60, stop: 0.6 }],
   randcut: ['伝説神！ランドセルカッター！', { crit: 0.3, reach: 40, lastCut: 4 }],   // 第四形態から先は、下の MORE_FORMS
+  nijitape: ['虹色神！巻け！みんなで力をあわせて！', { crit: 0.3, reach: 40, lastCut: 4 }],
   santafude: ['聖夜神！サンタふでばこ！', { stop: 2.5, heal: 0.3, coin: 4, lastCut: 3, reach: 60 }],
   sumiryu: ['天翔ける墨龍神 スミリュウ', { crit: 0.5, stop: 2, reach: 80, cd: 6 }],   // 攻撃は、下の THIRD_ATK。cd はもう一度呼べるまでの秒数
   monokeshi: ['神域絶対防壁！モノ消しゴム！', {}],        // 体力は、下の THIRD_HP
@@ -772,7 +777,7 @@ const pickTypeOn = date => ALL[date.getMonth() % ALL.length];         // 属性�
 const LEGEND = 0.001;
 /* イベントをふくめた確率。増えたぶんは、いちばん下のランクから引く。
    legends：いま出る伝説レアの数。季節限定が加わっても、1体ごとの確率は変わらない */
-function gachaRates(gacha, event, legends = UNITS.filter(u => u.drawer === 7 && !u.months).length) {
+function gachaRates(gacha, event, legends = UNITS.filter(u => u.drawer === 7 && !u.months && !u.course).length) {
   if (gacha.rainbow) return { ...gacha.rate };              // 虹色のひきだしは、いつも同じ確率
   const rate = { ...gacha.rate }, low = Math.min(...Object.keys(rate));
   for (const k in (event && event.up) || {}) if (rate[k]) { const add = rate[k] * (event.up[k] - 1); rate[k] += add; rate[low] -= add; }
@@ -800,6 +805,9 @@ const MORE_FORMS = {
     ['究極無限神！ランドセルカッター！', 10e12, 18000, 30, 5, { lastCut: 3 }]
   ]
 };
+/* 「巻け！みんなで力をあわせて！」は、ランドセルカッターの同じ姿の、体力も攻撃も1.1倍 */
+MORE_FORMS.nijitape = MORE_FORMS.randcut.map(([, hp, atk, medal, gold, more], i) =>
+  [['超虹色神', 'ながれ星', '大銀河', '時空', '創世', 'みんなの夢', '究極無限'][i] + '！巻け！みんなで力をあわせて！', hp * 1.1, Math.round(atk * 1.1), medal, gold, ...(more ? [more] : [])]);
 for (const id in MORE_FORMS) {
   const u = UNITS.find(x => x.id === id), top = powerOf(RULES.maxLevel, true);
   u.forms = [u, u, u.third];

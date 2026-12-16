@@ -13,6 +13,7 @@ const newSave = () => ({ cleared: 0, stickers: 0, levels: {}, owned: [], team: [
   rainbow: 0,                                          // 虹色チケット。運営からだけ届き、虹色のひきだしを引くのに使う
   rebel: 0, holy: 0,                                   // 神への反逆編と、聖夜の破壊神の進み（rebel.js）
   digi: 0,                                             // 「挑めデジタルの世界」の進み（digital.js）
+  tapedg: 0,                                           // 「テープのダンジョン」の進み（tape.js）
   godForm: 0, godSkin: false,                          // 破壊の神の姿（1=反乱した破壊神）と、クリスマスの衣装を着ているか
   wait: 0,                                             // 前の版で、章のボスを倒して止まっていたステージ（boss.js の openWaiting が開く）
   giftNo: 0,                                           // 最後に受け取った贈り物の番号（boss.js）
@@ -34,7 +35,7 @@ function cleanSave(raw) {
   s.pulls = num(raw.pulls, 9999999);
   s.giftNo = num(raw.giftNo, 1e12);
   s.sup = num(raw.sup, SUPER.length);
-  s.rebel = num(raw.rebel, REBEL.length); s.holy = num(raw.holy, HOLY.length); s.digi = num(raw.digi, DIGI.length);
+  s.rebel = num(raw.rebel, REBEL.length); s.holy = num(raw.holy, HOLY.length); s.digi = num(raw.digi, DIGI.length); s.tapedg = num(raw.tapedg, TAPEDG.length);
   s.godForm = s.rebel >= REBEL.length && raw.godForm === 1 ? 1 : 0; s.godSkin = s.holy >= HOLY.length && raw.godSkin === true;
   if (raw.wait === s.cleared + 1 && s.cleared % 5 === 4) s.wait = raw.wait;
   for (const u of UNITS) { const lv = num((raw.levels || {})[u.id], RULES.maxLevel); if (lv > 1) s.levels[u.id] = lv; }
@@ -58,7 +59,7 @@ function tidySave() {
   if (!save.team.length) save.team = save.owned.slice(0, RULES.teamSize);
 }
 function isSecret(u) { return u.drawer === 8; }
-const ROUTE_STAGES = { digi: DIGI };                   // ごほうびの文具がいるコース（UNITS の course）
+const ROUTE_STAGES = { digi: DIGI, tapedg: TAPEDG };                   // ごほうびの文具がいるコース（UNITS の course）
 function joinUnit(id) {
   save.owned.push(id);
   if (save.team.length < RULES.teamSize) save.team.push(id);
@@ -136,7 +137,7 @@ const gachaEventNow = () => worldGacha() || GACHA_EVENTS.find(e => e.id === save
 /* いまガチャに出る限定キャラ（管理者モードの「全イベント」か、限定まつりで全員） */
 const limitedNow = () => UNITS.filter(u => u.months && (save.allEvents || isLimited(u) && (gachaEventNow() || {}).allLimited || u.season && worldSeason({ id: u.season }) || u.months.includes(new Date().getMonth() + 1)));
 /* いまガチャに出る伝説レア。季節限定のものは、その季節だけ */
-const legendsNow = () => { const now = limitedNow(); return UNITS.filter(u => u.drawer === 7 && (!u.months || now.includes(u))); };
+const legendsNow = () => { const now = limitedNow(); return UNITS.filter(u => u.drawer === 7 && !u.course && (!u.months || now.includes(u))); };   // コースのごほうびの伝説レアは、ガチャに出ない
 const ratesNow = () => gachaRates(GACHAS[gachaNo], gachaEventNow(), legendsNow().length);
 /* 高すぎて、設備の「ノート」を上げないと呼べない文具の、必要なLv（0 なら、いらない） */
 const deskNoteFor = cost => Math.max(0, Math.ceil((cost / RULES.ideaMax[RULES.ideaMax.length - 1] - 1) / UPGRADES.note.step));
@@ -150,6 +151,7 @@ function renderPrep() {
 /* ---------- ステージの地図 ---------- */
 /* 冒険は5つ。進み具合は別々に記録する（key は save の中の名前、per は1章のステージ数、
    hp はペン立ての体力を決める数、open は遊べる条件、note はボタンの小さな説明） */
+const TAPE_OPEN = 20;                                  // テープのダンジョンが開くステージ
 const DESK_END = 50; // デジタルの世界が開くステージ（図かんの旅のもとの最後。地上編・地中編はこのあとに足した）
 const ROUTES = {
   main:  { name: '図かんの旅', key: 'cleared', stages: STAGES, chapters: CHAPTERS, per: 5, nodes: [[10, 68], [30, 44], [50, 70], [69, 44], [88, 60]], hp: i => i, note: () => '' },
@@ -157,6 +159,7 @@ const ROUTES = {
   rebel: { name: '神への反逆編', key: 'rebel', stages: REBEL, chapters: REBEL_CHAPTERS, per: 5, nodes: [[10, 44], [30, 70], [50, 42], [70, 70], [89, 44]], hp: i => 20 + i * 1.5, open: hasGod, end: REBEL_END, note: () => hasGod() ? '・全部クリアで破壊の神が進化' : `・ステージ${GOD.stage}クリアで開く` },
   super: { name: '超スーパー激ムズコース', key: 'sup', stages: SUPER, chapters: SUPER_CHAPTERS, per: 7, nodes: [[8, 70], [22, 42], [36, 70], [50, 42], [64, 70], [78, 42], [92, 66]], hp: () => DESK_END, note: () => `・1回だけ挑戦できる・シール${SUPER[Math.min(save.sup, SUPER.length - 1)].reward}枚` },
   digi:  { name: '文房具はもういらない！？挑めデジタルの世界', key: 'digi', stages: DIGI, chapters: DIGI_CHAPTERS, per: 5, nodes: [[10, 66], [30, 42], [50, 68], [70, 42], [89, 62]], hp: i => DESK_END + i * 2, open: () => save.cleared >= DESK_END, end: DIGI_END, note: () => save.cleared < DESK_END ? `・ステージ${DESK_END}クリアで開く` : save.owned.includes('tablet') ? '・むずかしさ★10' : '・むずかしさ★10・全部クリアで限定キャラ' },
+  tapedg: { name: 'テープのダンジョン', key: 'tapedg', stages: TAPEDG, chapters: TAPE_CHAPTERS, per: 5, nodes: [[10, 64], [30, 40], [50, 66], [70, 40], [89, 60]], hp: i => TAPE_OPEN + i * 2, open: () => save.cleared >= TAPE_OPEN, end: TAPE_END, note: () => save.cleared < TAPE_OPEN ? `・ステージ${TAPE_OPEN}クリアで開く` : save.owned.includes('nijitape') ? '・むずかしさ★5' : '・むずかしさ★5・全部クリアで伝説レア' },
   holy:  { name: '聖夜の破壊神', key: 'holy', stages: HOLY, chapters: HOLY_CHAPTERS, per: 5, nodes: [[10, 66], [30, 42], [50, 68], [70, 42], [89, 60]], hp: i => 8 + i * 3, open: () => openEvents().some(e => e.id === 'xmas'), end: HOLY_END, note: () => hasSkin() ? '・クリスマスのイベント' : '・クリスマスのイベント・全部クリアで破壊の神の衣装がもらえる' }
 };
 const routeOpen = k => !ROUTES[k].open || ROUTES[k].open();
@@ -233,6 +236,10 @@ function skyLead(k) {
     const u = unitOf('tablet'), has = save.owned.includes(u.id);
     box.append(icon(u.id, has ? formOf(u.id) : 0), text);
     text.innerHTML = `<b>「文房具は、もういらない」…デジタルの世界の帝王が、机にせめてきた！</b><br>むずかしさ★10。超スーパー激ムズコースより強い敵ばかり。${DIGI.length}ステージすべてクリアすると、限定キャラ「${u.name}」が仲間になる（ガチャには出ない）。<br>遠くまでとどくフラッシュライトで攻撃。戦場にいるときに、もう一度カードを押すと大爆発して、周りの敵に${bigNum(u.blast)}ダメージ！（自分はやられる）${has ? '<br><b>仲間になっている！</b>' : ''}`;
+  } else if (k === 'tapedg') {
+    const u = unitOf('nijitape'), has = save.owned.includes(u.id);
+    box.append(icon(u.id, has ? formOf(u.id) : 0), text);
+    text.innerHTML = `<b>机の引き出しのおくに、ベタベタのダンジョンが！ 虹色のテープ台が、とじこめられている。</b><br>むずかしさ★5。${TAPEDG.length}ステージすべてクリアすると、伝説レア「${u.name}」が仲間になる（ガチャには出ない）。<br>はじめてプレイヤーが作ったキャラ。遠くからセロハンテープをのばして、敵をぐるぐる巻きにする。ランドセルカッターより少し強い。${has ? '<br><b>仲間になっている！</b>' : ''}`;
   } else {
     box.append(icon(save.godForm === 1 ? 'hanranxmas' : 'hakaixmas'), text);
     text.innerHTML = `<b>クリスマスのイベント！ うばわれたプレゼントを取りかえそう。</b><br>${HOLY.length}ステージをすべてクリアすると、破壊の神の「${GOD.skin}」がもらえる。${hasGod() ? '' : `（破壊の神は、ステージ${GOD.stage}のクリアで仲間になる）`}`;
@@ -262,10 +269,11 @@ function endSky() {
   if (first && !last && (i + 1) % R.per === 0) text += `\n「${R.chapters[(i + 1) / R.per].name.replace('　', ' ')}」が始まる！`;
   if (first && last && k === 'rebel') text += `\n神への反逆編、${R.stages.length}ステージすべてクリア！\n破壊の神を「${GOD.rebel.name}」に進化できるようになった！`;
   if (first && last && k === 'digi') { const u = unitOf('tablet'), had = save.owned.includes(u.id); tidySave(); text += `\n「${R.name}」${R.stages.length}ステージすべてクリア！${had ? '' : `\n限定キャラ「${u.name}」が仲間になった！\n戦場にいるときに、もう一度カードを押すと大爆発！`}`; }
+  if (first && last && k === 'tapedg') { const u = unitOf('nijitape'), had = save.owned.includes(u.id); tidySave(); text += `\n「${R.name}」${R.stages.length}ステージすべてクリア！${had ? '' : `\n伝説レア「${u.name}」が仲間になった！\nはじめてプレイヤーが作ったキャラだよ！`}`; }
   if (first && last && k === 'holy') { save.godSkin = true; text += `\n破壊の神の「${GOD.skin}」をもらった！${hasGod() ? '\nもう着ている。「編成・強化」の文具ずかんで、いつでも着がえられる。' : `\nステージ${GOD.stage}をクリアして破壊の神を仲間にすると、着た姿で来てくれる。`}`; }
   store();
-  const done = () => popup(last && first ? ({ rebel: '反逆、成功！！', digi: 'デジタルの世界、制覇！！' }[k] || 'メリークリスマス！') : 'きれいになった！', text, [...(last ? [] : [['次のステージ', () => sortie(i + 1, k)]]), ...(k === 'rebel' && canRebel() ? [['進化させる', evolveGod]] : []), home]);
-  if (last && first) openTalk(k === 'digi' ? [...R.end, ...DIGI_BORN] : R.end, done); else done();
+  const done = () => popup(last && first ? ({ rebel: '反逆、成功！！', digi: 'デジタルの世界、制覇！！', tapedg: 'ダンジョン、とっぱ！！' }[k] || 'メリークリスマス！') : 'きれいになった！', text, [...(last ? [] : [['次のステージ', () => sortie(i + 1, k)]]), ...(k === 'rebel' && canRebel() ? [['進化させる', evolveGod]] : []), home]);
+  if (last && first) openTalk(k === 'digi' ? [...R.end, ...DIGI_BORN] : k === 'tapedg' ? [...R.end, ...TAPE_BORN] : R.end, done); else done();
   if ($('talk').open) $('talk').onclose = () => { $('talk').onclose = null; done(); };   // Esc キーで閉じても、結果は見せる
 }
 /* 第2章の地図の下に出す、破壊の神のお知らせ */
@@ -604,7 +612,7 @@ $('btnPullS').onclick = () => pull(1, 4);
 /* ---------- セーブ画面 ----------
    ふだんは自動セーブ。ここでは3つの枠への保存と、ファイルへの書き出しができる */
 const SLOTS = [1, 2, 3], slotKey = n => `${playerKey(player.id)}-slot-${n}`;   // 枠も人ごとに分ける
-const summary = s => `ステージ${s.cleared}までクリア${s.story ? `・授業中${s.story}` : ''}${s.rebel ? `・反逆編${s.rebel}` : ''}${s.digi ? `・デジタル${s.digi}` : ''}・仲間${s.owned.length}種類・シール${s.stickers}枚`;
+const summary = s => `ステージ${s.cleared}までクリア${s.story ? `・授業中${s.story}` : ''}${s.rebel ? `・反逆編${s.rebel}` : ''}${s.digi ? `・デジタル${s.digi}` : ''}${s.tapedg ? `・テープ${s.tapedg}` : ''}・仲間${s.owned.length}種類・シール${s.stickers}枚`;
 const dateText = t => { const d = new Date(t); return isNaN(d) ? '' : d.toLocaleString('ja-JP', { dateStyle: 'medium', timeStyle: 'short' }); };
 const sayS = text => { $('saveMsg').textContent = text; };
 
@@ -766,7 +774,7 @@ $('clearGo').onclick = () => {
     const R = ROUTES[k];
     if (!R || !(n >= 0 && n < R.stages.length)) return;
     if (save[R.key] > n) { $('adminMsg').textContent = `${R.name}は、もうステージ${save[R.key]}までクリアしています。`; return; }
-    const later = k === 'rebel' && !hasGod() ? `（図かんの旅のステージ${GOD.stage}をクリアすると出てきます）` : k === 'digi' && !routeOpen(k) ? `（図かんの旅のステージ${DESK_END}をクリアすると出てきます）` : routeOpen(k) ? '' : '（開催中だけ出てきます）';
+    const later = k === 'rebel' && !hasGod() ? `（図かんの旅のステージ${GOD.stage}をクリアすると出てきます）` : k === 'digi' && !routeOpen(k) ? `（図かんの旅のステージ${DESK_END}をクリアすると出てきます）` : k === 'tapedg' && !routeOpen(k) ? `（図かんの旅のステージ${TAPE_OPEN}をクリアすると出てきます）` : routeOpen(k) ? '' : '（開催中だけ出てきます）';
     const mate = UNITS.find(u => u.course === k && n + 1 >= R.stages.length && !save.owned.includes(u.id));
     return adminDo(`${R.name}をステージ${n + 1}までクリアにしました${later}${mate ? `。「${mate.name}」が仲間になりました` : ''}`, () => { save[R.key] = n + 1; if (k === 'main') save.wait = 0; });
   }
@@ -1143,6 +1151,15 @@ const WORLD = {
     if (k === 2) { box(g, x + 120, b - 300, 70, 120, 12, '#0e1a3a'); box(g, x + 126, b - 292, 58, 96, 6, '#2fd0ff'); dot(g, x + 155, b - 188, 4, '#e8f6ff'); box(g, x + 250, b - 260, 120, 80, 6, '#e8f6ff'); poly(g, [[x + 296, b - 246], [x + 296, b - 206], [x + 306, b - 214], [x + 314, b - 198], [x + 320, b - 201], [x + 312, b - 217], [x + 324, b - 219]], '#1a1f3a'); }   // マウスのやじるし
     g.textAlign = 'center';
   } },
+  tapecave: { ground: ['#5a5466', '#433e4e'], far(x, b, k, n) {   // テープのダンジョン：石のかべ、たいまつ、たれ下がるテープ
+    g.globalAlpha = 0.6;
+    for (let r = 0; r < 7; r++) for (let c = 0; c < 6; c++) box(g, x + c * 72 + (r % 2) * 36 - 36, b - 60 - r * 48, 68, 44, 4, (r + c + n) % 3 ? '#3e3850' : '#4a4360');
+    g.globalAlpha = 0.9;
+    for (const p of [60, 300]) { box(g, x + p - 5, b - 200, 10, 46, 2, '#6a4a2a'); poly(g, [[x + p - 12, b - 200], [x + p, b - 236 - (n % 2) * 6], [x + p + 12, b - 200]], '#ff8a2e'); poly(g, [[x + p - 6, b - 200], [x + p, b - 222], [x + p + 6, b - 200]], '#ffe14a'); g.globalAlpha = 0.18; dot(g, x + p, b - 214, 60, '#ffb35c'); g.globalAlpha = 0.9; }   // たいまつ
+    for (const [p, h] of [[130, 120], [180, 80], [380, 150]]) { g.globalAlpha = 0.55; box(g, x + p, b - 380, 22, h + 40, 2, '#dff6ff'); g.globalAlpha = 0.9; poly(g, [[x + p, b - 340 + h], [x + p + 22, b - 340 + h], [x + p + 16, b - 330 + h], [x + p + 8, b - 336 + h]], '#dff6ff'); }   // たれ下がるテープ
+    if (k === 1) { g.strokeStyle = '#cfc8e0'; g.lineWidth = 16; g.beginPath(); g.arc(x + 240, b - 34, 34, 0, 7); g.stroke(); dot(g, x + 240, b - 34, 18, '#3e3850'); }   // 大きなテープの輪
+    if (k === 2) ['#ff6a8a', '#ffd84d', '#6ee08a', '#6ab8ff', '#c08aff'].forEach((c, i) => { g.globalAlpha = 0.35; g.strokeStyle = c; g.lineWidth = 8; g.beginPath(); g.arc(x + 210, b - 120, 90 - i * 9, Math.PI, 0); g.stroke(); });   // おくでちかちかする虹色の光
+  } },
   surface: { ground: ['#b9b3a1', '#9a937f'], far(x, b, k) {       // 地上編：町の家、信号機と電柱、公園のすべり台
     g.globalAlpha = 0.9;
     if (k === 0) for (const [p, w, h, c, r] of [[20, 150, 130, '#f2e2c4', '#c8553f'], [200, 170, 170, '#dfeaf2', '#3f6a9a']]) {
@@ -1277,7 +1294,7 @@ function drawTags(types, x, y) {
   });
 }
 
-const AURA = { tablet: '#5fe8ff', yotobari: '#a08bff', yukishiro: '#d8f3ff', hoshiochi: '#ffb347', randcut: '#ff5a6a', santafude: '#ffd84d', monokeshi: '#3fd0a0', sumiryu: '#9a6bff' };
+const AURA = { nijitape: '#ff7ad9', tablet: '#5fe8ff', yotobari: '#a08bff', yukishiro: '#d8f3ff', hoshiochi: '#ffb347', randcut: '#ff5a6a', santafude: '#ffd84d', monokeshi: '#3fd0a0', sumiryu: '#9a6bff' };
 function drawFighter(f) {
   const lane = (f.id * 7) % 22, y = GROUND + lane - 4, boss = f.def.boss, s = boss ? 1.25 : f.evo > 2 ? 1.16 + (f.evo - 2) * 0.03 : [1, 1.08, 1.16][f.evo] || 1;
   let x = f.x, rot = 0, bob = 0, frame = 0;
@@ -1335,6 +1352,13 @@ function drawEffects(dt) {
       }
     } else if (e.kind === 'flash') {                    // 画面全体が光る
       g.globalAlpha = (1 - p) * 0.5; g.fillStyle = e.color || '#f3e6ff'; g.fillRect(camX - 40, -600, viewW + 80, 1600);
+    } else if (e.kind === 'tape') {                     // のびるセロハンテープ。テープ台から敵まで、すきとおった虹色の帯
+      const y = GROUND - 62, k = e.side, end = e.from + (e.x - e.from) * Math.min(1, p * 3), a = p < 0.6 ? 1 : (1 - p) / 0.4;
+      g.globalAlpha = a * 0.75; line(g, [[e.from + k * 30, y], [end, y]], '#e8fbff', 16);
+      ['#ff6a8a', '#ffd84d', '#6ee08a', '#6ab8ff', '#c08aff'].forEach((c, i) => { g.globalAlpha = a * 0.6; line(g, [[e.from + k * 30, y - 6 + i * 3], [end, y - 6 + i * 3]], c, 1.6); });
+    } else if (e.kind === 'wrap') {                     // ぐるぐる巻き。敵のまわりに、テープの輪が巻きつく
+      g.globalAlpha = Math.min(1, (1 - p) * 2) * 0.85; g.lineWidth = 6; const n = Math.min(4, 1 + Math.floor(p * 8));
+      for (let i = 0; i < n; i++) { g.strokeStyle = ['#bfeeff', '#ffd0f0', '#fff3a8', '#c8ffd8'][i]; g.beginPath(); g.ellipse(e.x, GROUND - 30 - i * 18, 34, 9, -0.15, 0, 7); g.stroke(); }
     } else if (e.kind === 'cone') {                     // フラッシュライトの光。タブレットから敵へ広がる
       const y = GROUND - 70, k = e.side, w = 30 + Math.abs(e.x - e.from) * 0.32;
       g.globalAlpha = (1 - p) * 0.55; poly(g, [[e.from + k * 18, y - 8], [e.x + k * 30, y - w], [e.x + k * 30, y + w * 0.7], [e.from + k * 18, y + 8]], '#f4feff');
@@ -1423,6 +1447,7 @@ function handleEvents() {
       if (fx === 'cutter') effects.push({ kind: 'slash', x: e.x, y, t: 0, life: 0.4 }, { kind: 'slash', x: e.x + 70, y: y - 20, t: 0, life: 0.45 }, { kind: 'slash', x: e.x - 50, y: y - 10, t: 0, life: 0.35 });
       else if (fx === 'slash') effects.push({ kind: 'slash', x: e.x, y, t: 0, life: 0.3 });
       else if (fx === 'flash') effects.push({ kind: 'cone', side: e.side, from: e.from, x: e.x, t: 0, life: 0.35 });
+      else if (fx === 'tape') effects.push({ kind: 'tape', side: e.side, from: e.from, x: e.x, t: 0, life: 0.5 }, { kind: 'wrap', x: e.x, t: 0, life: 0.9 });
       else if (fx && fx !== 'night' && fx !== 'xmas' ||['stapler', 'sticky', 'lead', 'fountain'].includes(e.id)) effects.push({ kind: fx === 'beam' ? 'beam' : 'shot', side: e.side, from: e.from, x: e.x, y, t: 0, life: 0.14 });
       effects.push({ kind: 'spark', x: e.x, y, r: e.big || e.crit ? 52 : 26, color: e.side === 1 ? '#fff1a8' : '#ffb09c', t: 0, life: 0.28 });
       if (e.crit) effects.push({ kind: 'text', text: '大当たり！', color: '#d7ee3f', x: e.x, y: GROUND - 120, size: 30, t: 0, life: 0.8 });
@@ -1444,6 +1469,9 @@ function handleEvents() {
         effects.push({ kind: 'wave', x: e.x, r: 200, color: '#5fe8ff', fill: '#f4feff', t: 0, life: 0.5 });
         if (!effects.some(x => x.text === 'フラッシュ！' && x.t < 0.5)) effects.push({ kind: 'text', text: 'フラッシュ！', color: '#bff6ff', x: e.x, y: GROUND - 150, size: 32, t: 0, life: 0.7 });
         shake = Math.max(shake, 5); Sound.play('crit');
+      } else if (fx === 'tape') {
+        if (!effects.some(x => x.text === 'ぐるぐる巻き！' && x.t < 0.6)) effects.push({ kind: 'text', text: 'ぐるぐる巻き！', color: '#ffd0f0', x: e.x, y: GROUND - 150, size: 32, t: 0, life: 0.8 });
+        shake = Math.max(shake, 4); Sound.play('crit');
       } else if (fx === 'boom') {
         effects.push({ kind: 'wave', x: e.x, r: 240, t: 0, life: 0.6 }, { kind: 'spark', x: e.x, y, r: 130, color: '#f08a24', t: 0, life: 0.5 }, { kind: 'text', text: unitOf(e.id).shout ? unitOf(e.id).shout + '！' : e.id === 'bombpen' ? 'ドカーン！' : 'ドン！', color: '#ffb35c', x: e.x, y: GROUND - 150, size: 42, t: 0, life: 0.8 });
         shake = 12; Sound.play('boom');
