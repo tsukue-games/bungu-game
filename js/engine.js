@@ -228,6 +228,7 @@ class Battle {
       ambush.forEach((e, i) => {
         this.addFighter(ENEMIES[e], -1, this.baseR - 25 - i * 14, this.foeMag);
         const f = this.fighters[this.fighters.length - 1];
+        if (ENEMIES[e].boss) f.gate = true;              // このボスを倒すまで、砦にダメージが入らない
         if (guest && i === 0) { const [h, a] = this.stage.guestPow || GUEST_POW[0]; f.maxHp *= h; f.hp = f.maxHp; f.atk *= a; f.calm = true; return; }   // calm：本気モードにならない
         const king = ENEMIES[e].boss && this.stage.king;
         if (king) { f.maxHp *= king.hp; f.hp = f.maxHp; f.atk *= king.atk; f.last = !king.tough; }   // 章の最後のボス
@@ -261,6 +262,8 @@ class Battle {
   /* 管理者モード：ノートを最大Lvにする */
   fullNote() { if (!this.result) this.noteLv = RULES.noteCost.length; }
   /* 管理者モード：敵の砦の体力を0にする。次に時間が進んだとき、ふつうに勝ったのと同じになる（ボスは出てこない） */
+  /* 待ち伏せで出てきたボスが、まだ1体でも生きているか（そのあいだ、敵の砦にダメージが入らない） */
+  shielded() { return this.halfDone && this.fighters.some(f => f.gate && f.hp > 0); }
   winNow() { if (!this.result) { this.halfDone = true; this.enemyHp = 0; } }
 
   /* evo：姿の番号。0=はじめの姿 1=第二形態 2=第三形態 … */
@@ -404,10 +407,13 @@ class Battle {
     }
     if (this.baseInReach(f) && (d.area || !hit.length)) {
       const hurt = Math.min(this.baseMax, power * this.baseRate);
-      // ボス（待ち伏せの敵）が出てくるまでは、砦は半分より下がらない。一気にこわして、ボスを出さずに勝つことはできない
-      if (f.side === 1) this.enemyHp = Math.max(this.halfDone ? 0 : Math.ceil(this.enemyMax / 2), this.enemyHp - hurt);
-      else this.playerHp = Math.max(0, this.playerHp - hurt);
-      this.events.push({ type: 'base', side: -f.side });
+      // ボス（待ち伏せの敵）が出てくるまでは、砦は半分より下がらない。出てきたボスを全部倒すまでは、砦にダメージが入らない
+      if (f.side === 1 && this.shielded()) this.events.push({ type: 'shield', x: this.baseR });
+      else {
+        if (f.side === 1) this.enemyHp = Math.max(this.halfDone ? 0 : Math.ceil(this.enemyMax / 2), this.enemyHp - hurt);
+        else this.playerHp = Math.max(0, this.playerHp - hurt);
+        this.events.push({ type: 'base', side: -f.side });
+      }
     }
     if (d.heal) for (const o of this.fighters) if (o.side === f.side && Math.abs(o.x - f.x) <= d.range) this.heal(o, d.heal);
     const at = hit.length ? hit[0].x : f.x + f.side * d.range;

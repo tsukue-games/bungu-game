@@ -1499,6 +1499,8 @@ function handleEvents() {
     } else if (e.type === 'teacher') {
       if (e.state === 'warn') { effects.push({ kind: 'text', fixed: true, text: '先生が ふりむきそう…', color: '#ffe07a', y: 150, size: Math.min(36, viewW / 16), t: 0, life: 1.8 }); Sound.play('warn'); }
       if (e.state === 'look') { effects.push({ kind: 'text', fixed: true, text: 'しーっ！ うごかないで！', color: '#ffb08f', y: 150, size: Math.min(44, viewW / 14), t: 0, life: RULES.teacherLook }); Sound.play('look'); }
+    } else if (e.type === 'shield') {                   // ボスを倒すまで、敵の砦にダメージが入らない
+      if (!effects.some(x => x.shield && x.t < 2.2)) effects.push({ kind: 'text', fixed: true, shield: true, text: 'ボスを倒すまで、砦にダメージが入らない！', color: '#bfe6ff', y: 235, size: Math.min(34, viewW / 22), t: 0, life: 2.4 }, { kind: 'wave', x: e.x, r: 150, color: '#7fd0ff', t: 0, life: 0.6 });
     } else if (e.type === 'alarm') {
       effects.push({ kind: 'text', fixed: true, text: e.boss ? 'ボスがあらわれた！' : 'よごれ軍団の反撃！', y: 190, size: Math.min(54, viewW / 13), t: 0, life: 2 });
       shake = 10; Sound.play('alarm');
