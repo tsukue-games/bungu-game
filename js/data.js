@@ -537,6 +537,103 @@ const STAGES = [
     tip: 'ねんどザウルスは、体力がへると本気モードになる。切り札は最後まで残しておこう。',
     waves: [w('crumb', 2, 3), w('bone', 9, 17), w('ember', 18, 14), w('slime', 30, 20)], onHalf: ['rex', 'bone', 'crumb', 'crumb', 'crumb'] }
 ];
+/* ---------- 地上編・地中編（ステージ51〜70）----------
+   図かんの最後のページをめくると、机の外の世界へ。地上編（町と公園）と地中編（土の中と地底）が10ステージずつ。
+   mag には、ここではじめから LATE ぶんまで入れてある（late は付けない）。GROUND_MAG はステージ51から順の敵の強さ */
+const GROUND_MAG = [9.2, 9.4, 9.6, 9.8, 9.4, 10, 10.2, 10.4, 7.6, 10, 23, 24, 25.5, 26.5, 20.5, 20, 20.5, 22, 11, 26];
+Object.assign(ENEMIES, {
+  leaf:    { id: 'leaf',    name: 'かれはっぱ兵',     type: ['paper', 'dust'], hp: 520, atk: 60, range: 50, speed: 82, interval: 1.0, windup: 0.2, kb: 3, reward: 90, note: '地上編。風にのって、すばやく群れで来る。' },
+  can:     { id: 'can',     name: 'ころがり空きかん', type: ['hard'], hp: 900, atk: 72, range: 60, speed: 66, interval: 1.4, windup: 0.3, kb: 2, reward: 120, push: 0.3, note: '地上編。ポイすてされた空きかん。ころがって体当たりし、味方をはね返す。' },
+  mud:     { id: 'mud',     name: 'どろだんご',       type: ['wet'], hp: 620, atk: 86, range: 200, speed: 36, interval: 2.2, windup: 0.4, kb: 2, reward: 130, area: true, slow: 1, note: '地上編。遠くから、どろをまとめて投げてくる。' },
+  tire:    { id: 'tire',    name: 'パンクタイヤ大将', type: ['rubber'], hp: 12000, atk: 240, range: 200, speed: 26, interval: 2.4, windup: 0.55, kb: 3, reward: 2400, area: true, push: 0.5, boss: true, note: '第11章のボス。空き地にすてられた、空気のぬけたタイヤ。はずんで、まとめて吹き飛ばす。' },
+  signal:  { id: 'signal',  name: 'こわれ信号機将軍', type: ['hard', 'paper'], hp: 13000, atk: 250, range: 260, speed: 20, interval: 2.6, windup: 0.6, kb: 2, reward: 2600, area: true, stop: 0.8, boss: true,
+             rage: { at: 0.5, power: 1.3, haste: 1.25, call: ['can', 'can', 'mud'] }, note: '第12章のボス。赤も青もいっぺんに光らせて、町じゅうを止めてしまう。体力が半分になると本気モード。' },
+  pebble:  { id: 'pebble',  name: 'じゃりいし兵',     type: ['hard'], hp: 1100, atk: 62, range: 45, speed: 40, interval: 1.2, windup: 0.3, kb: 0, reward: 130, note: '地中編。小さくても、とてもかたい。一歩も下がらない。' },
+  root:    { id: 'root',    name: 'からみ根っこ',     type: ['fluff', 'rubber'], hp: 860, atk: 70, range: 140, speed: 30, interval: 2.0, windup: 0.4, kb: 2, reward: 140, area: true, stop: 0.6, note: '地中編。のびる根っこで、味方をまとめてからめとる。' },
+  magma:   { id: 'magma',   name: 'マグマぷよ',       type: ['dust', 'wet'], hp: 760, atk: 98, range: 60, speed: 62, interval: 1.1, windup: 0.25, kb: 2, reward: 150, note: '地中編。地底からわいてくる、熱いどろどろ。力が強い。' },
+  mogura:  { id: 'mogura',  name: 'どろもぐら大将',   type: ['dust', 'rubber'], hp: 13500, atk: 255, range: 190, speed: 24, interval: 2.3, windup: 0.55, kb: 3, reward: 2800, area: true, push: 0.4, slow: 1.5, boss: true, note: '第13章のボス。トンネルをほりすぎて、地面をどろだらけにした大将。' },
+  coreking:{ id: 'coreking', name: '地底の主 マグマ大魔神', type: ['dust', 'hard'], hp: 16000, atk: 270, range: 250, speed: 18, interval: 2.4, windup: 0.6, kb: 2, reward: 3400, area: true, slow: 1.5, push: 0.4, boss: true,
+             rage: { at: 0.5, power: 1.35, haste: 1.3, call: ['magma', 'magma', 'pebble'] }, note: '第14章、図かんの旅の最後のボス。地球のまん中でねむっていた、マグマの大魔神。体力が半分になると本気モード。' }
+});
+CHAPTERS.push(
+  { name: '第11章　地上編・町の通り', theme: 'surface', color: '#3f8a4a' },
+  { name: '第12章　地上編・大きな公園', theme: 'surface', color: '#2f7a8a' },
+  { name: '第13章　地中編・土の中', theme: 'under', color: '#7a5232' },
+  { name: '第14章　地中編・地底の国', theme: 'under', color: '#8a2f1f' }
+);
+STAGES.push(...[
+  { name: '図かんの外へ', sky: ['#bfe6ff', '#e8f6ff'],
+    tip: '机の外の世界。かれはっぱ兵が、風にのって群れで来る。範囲攻撃でまとめよう。',
+    talk: [['pencil', '図かんの最後のページをめくったら…外の世界の地図だ！'], ['eraser', 'ここから先は、地上編と地中編。机の外にも、よごれがいっぱい！'], ['scissors', 'よーし、町も公園も、土の中まで、ぜんぶきれいにしよう！']],
+    waves: [w('leaf', 2, 4), w('crumb', 4, 3), w('can', 14, 16)], onHalf: ['leaf', 'leaf', 'leaf', 'can'] },
+  { name: '通学路の水たまり', sky: ['#a8c4dc', '#dfe9f2'],
+    tip: 'どろだんごは遠くから投げてくる。足の速い文具で近づこう。',
+    waves: [w('leaf', 2, 5), w('mud', 10, 14), w('soy', 16, 9)], onHalf: ['mud', 'mud', 'leaf', 'leaf'] },
+  { name: '電柱の並木道', sky: ['#ffd9a8', '#ffeed2'],
+    tip: '空きかんは、ころがって味方をはね返す。壁役を2種類入れよう。',
+    waves: [w('can', 3, 11), w('leaf', 6, 5), w('mud', 18, 16)], onHalf: ['can', 'can', 'mud', 'leaf'] },
+  { name: 'ポイすての商店街', sky: ['#f4c08a', '#ffe3c2'],
+    tip: '「かみ」と「かたもの」がまざって来る。両方に強い文具をそろえよう。',
+    waves: [w('leaf', 2, 4), w('can', 10, 12), w('receipt', 16, 14), w('mud', 26, 18)], onHalf: ['can', 'can', 'receipt', 'receipt', 'mud'] },
+  { name: 'タイヤの空き地', sky: ['#d9b38a', '#f2dcc0'],
+    tip: 'パンクタイヤ大将は、はずんで味方をまとめて吹き飛ばす。後ろに第2陣を。',
+    waves: [w('leaf', 2, 4), w('can', 10, 13), w('mud', 20, 18)], onHalf: ['tire', 'can', 'can'] },
+
+  { name: 'ブランコの広場', sky: ['#bfe8c8', '#effbe8'],
+    tip: '大きな公園に着いた。かれはっぱとどろだんごが、ブランコみたいに行ったり来たり。',
+    waves: [w('leaf', 2, 3.6), w('mud', 10, 13), w('yarn', 16, 10)], onHalf: ['mud', 'mud', 'leaf', 'leaf', 'leaf'] },
+  { name: 'すべり台の山', sky: ['#a8d8f0', '#f0fbff'],
+    tip: 'すべり台から、速い敵がつぎつぎすべってくる。安い文具で足止めしよう。',
+    waves: [w('leaf', 2, 3.4), w('band', 8, 7), w('can', 16, 12), w('soy', 22, 9)], onHalf: ['can', 'can', 'band', 'band', 'leaf'] },
+  { name: '砂場の大さばく', sky: ['#f5e0a8', '#fff3d2'],
+    tip: '砂場には、かたい敵がうまっている。「かたもの」がとくいな文具を。',
+    waves: [w('can', 3, 10), w('mud', 10, 14), w('screw', 18, 14), w('leaf', 5, 5)], onHalf: ['can', 'can', 'can', 'mud'] },
+  { name: '夕立ちのふん水', sky: ['#7a8aa8', '#c2cfe0'],
+    tip: 'どしゃぶりで、どろだんごがどんどんふえる。範囲攻撃で一気に。',
+    waves: [w('mud', 2, 9), w('leaf', 5, 4), w('slime', 16, 15), w('can', 24, 14)], onHalf: ['mud', 'mud', 'mud', 'slime', 'can'] },
+  { name: '公園の大通り', sky: ['#3a3f6a', '#e08a5a'],
+    tip: 'こわれ信号機将軍の光で、味方が止まる。体力が半分になると本気モード。切り札は最後に。',
+    waves: [w('leaf', 2, 3.6), w('can', 10, 12), w('mud', 18, 15), w('receipt', 26, 16)], onHalf: ['signal', 'can', 'mud', 'mud'] },
+
+  { name: 'もぐらのトンネル', sky: ['#5a4030', '#8a6a4c'],
+    tip: 'ここからは地中編。じゃりいし兵はかたくて、まったく下がらない。',
+    talk: [['eraser', '地面に、大きなあなが開いてる…。'], ['pencil', '土の中にも、よごれがいるんだ。行ってみよう！'], ['scissors', 'まっくらだね。デスクライト、しっかり照らしてね！']],
+    waves: [w('pebble', 3, 12), w('crumb', 4, 3), w('root', 14, 16)], onHalf: ['pebble', 'pebble', 'root', 'root'] },
+  { name: '根っこの迷路', sky: ['#4a3a28', '#7a6040'],
+    tip: 'からみ根っこに、まとめて止められないように。遠くから撃てる文具で先に倒そう。',
+    waves: [w('root', 2, 10), w('pebble', 8, 13), w('mold', 16, 14)], onHalf: ['root', 'root', 'root', 'pebble'] },
+  { name: 'ミミズのひみつ基地', sky: ['#6a4a3a', '#a07a5a'],
+    tip: 'まがりくねった道に、敵がかくれている。ぶんちんでねらおう。',
+    waves: [w('pebble', 2, 10), w('root', 10, 13), w('bone', 18, 16), w('crumb', 4, 2.8)], onHalf: ['bone', 'bone', 'pebble', 'root'] },
+  { name: '化石の地層', sky: ['#8a6a44', '#c9a46c'],
+    tip: '大昔の化石もいっしょに来る。「かたもの」に強い文具が大活やく。',
+    waves: [w('bone', 2, 12), w('pebble', 8, 11), w('root', 16, 14), w('lead', 26, 20)], onHalf: ['bone', 'bone', 'pebble', 'pebble', 'root'] },
+  { name: 'どろもぐらの巣', sky: ['#3a2818', '#7a5030'],
+    tip: 'どろもぐら大将は、まとめて吹き飛ばして足をおそくする。壁役を切らさないで。',
+    waves: [w('pebble', 2, 10), w('root', 10, 14), w('mold', 18, 16), w('crumb', 4, 3)], onHalf: ['mogura', 'pebble', 'pebble', 'root'] },
+
+  { name: '水晶の洞くつ', sky: ['#2a2048', '#5a4a8a'],
+    tip: '地底の国へ。きらきら光る洞くつに、マグマぷよがわいてくる。',
+    talk: [['pencil', 'うわあ、水晶がいっぱい…！ でも、なんだか熱い…。'], ['eraser', '奥のほうが、まっ赤に光ってる。マグマだ！'], ['scissors', '図かんの旅の、本当の最後だね。みんなで行こう！']],
+    waves: [w('magma', 3, 9), w('pebble', 6, 11), w('root', 16, 15)], onHalf: ['magma', 'magma', 'pebble', 'pebble'] },
+  { name: '地下水の川', sky: ['#14304a', '#2a6a8a'],
+    tip: '「しみ」と「ほこり」の両方が来る。とくいな文具を両方つれていこう。',
+    waves: [w('magma', 2, 8), w('stain', 5, 5), w('slime', 14, 13), w('root', 22, 15)], onHalf: ['magma', 'magma', 'slime', 'slime'] },
+  { name: 'あつあつ岩の谷', sky: ['#5a1a14', '#b0482a'],
+    tip: 'こげカス鬼も、地底の熱で元気いっぱい。足の速い敵に気をつけて。',
+    waves: [w('magma', 2, 7), w('ember', 6, 8), w('pebble', 14, 11), w('bone', 24, 16)], onHalf: ['magma', 'magma', 'ember', 'ember', 'pebble'] },
+  { name: 'マントルの大階段', sky: ['#3a0a0a', '#c2401c'],
+    tip: '地底の主は、もうすぐそこ。すべての属性が混ざって来る。',
+    waves: [w('magma', 2, 6.5), w('root', 8, 12), w('pebble', 14, 10), w('mud', 22, 14), w('leaf', 4, 4)], onHalf: ['magma', 'magma', 'root', 'pebble', 'pebble'] },
+  { name: '地球のまん中', sky: ['#1a0404', '#e06a1c'],
+    tip: 'マグマ大魔神は、体力が半分になるとマグマぷよを呼ぶ。文具も、ぶんちんも、ぜんぶつぎこもう。',
+    talk: [['coreking', 'ゴゴゴゴ…。地球のまん中まで、なにをしに来た、小さな文房具たちよ。'], ['pencil', '地上も地中も、きれいにしに来たんだ！'], ['coreking', 'おもしろい。ならば、この熱さにたえてみよ！']],
+    waves: [w('magma', 2, 7), w('pebble', 8, 11), w('root', 16, 14), w('bone', 26, 18)], onHalf: ['coreking', 'magma', 'magma', 'pebble'] }
+].map((s, i) => {
+  // 強さとごほうび：ステージ50（強さ3.22×3）の続きから、少しずつ上がる。ボスのステージは、まわりの敵を少し弱くしてある
+  const boss = i % 5 === 4;
+  return { ...s, width: 2100 + (i % 5) * 40, baseHp: 22000 + i * 1000, mag: +((GROUND_MAG[i]) * (boss ? 0.94 : 1)).toFixed(2), reward: (70 + i * 3) * (boss ? 2.2 : 1) | 0 };
+}));
 /* 未来編（ステージ26）から先の、敵をさらに強くする倍率（ステージ番号: 倍率）。「むずかしい」の2倍に、さらに掛ける。
    全員が第二形態（Lv10・設備Lv6）のチームで、ぎりぎり勝てる強さに合わせてある（計算で1つずつ確かめた）。
    ステージ50だけは、第三形態がないと勝てない。40と45は、もともとボスが強すぎたので、ぎりぎり勝てる所まで下げた */

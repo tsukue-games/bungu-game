@@ -780,6 +780,96 @@ const DRAW = {
     g.restore();
   },
 
+  /* ---------- 地上編・地中編の敵（ステージ51〜70） ---------- */
+  leaf(g, f) {                                         // 風にのってくる、茶色いかれはっぱ
+    const a = f ? 5 : -3; legs(g, f, -10, 6);
+    g.save(); g.translate(0, -36 + a * 0.6); g.rotate(-0.35 + a * 0.03);
+    g.beginPath(); g.moveTo(-30, 0); g.quadraticCurveTo(-6, -30, 30, 0); g.quadraticCurveTo(-6, 30, -30, 0); g.fillStyle = '#c0782f'; g.fill();
+    g.beginPath(); g.moveTo(-30, 0); g.quadraticCurveTo(-6, -30, 30, 0); g.fillStyle = '#d89a48'; g.fill();
+    line(g, [[-32, 0], [34, 0]], '#7a4a1c', 3); for (const x of [-14, 0, 14]) { line(g, [[x, 0], [x + 8, -10]], '#7a4a1c', 2); line(g, [[x, 0], [x + 8, 10]], '#7a4a1c', 2); }
+    g.restore(); face(g, -4, -40 + a * 0.6, 8, 'angry', -1);
+    g.globalAlpha = 0.6; for (const y of [-56, -44]) line(g, [[22, y], [40, y - 3]], '#cfe6f5', 3); g.globalAlpha = 1;
+  },
+  can(g, f) {                                          // ポイすてされた、へこんだ空きかん
+    const a = f ? 3 : -3; legs(g, f, -10, 10);
+    box(g, -20, -70, 40, 60, 6, '#d8263a'); box(g, -20, -70, 10, 60, 4, '#ff6a6a'); box(g, -20, -74, 40, 8, 4, '#cfd5dd'); box(g, -20, -14, 40, 6, 3, '#aeb8c4');
+    box(g, -20, -52, 40, 14, 0, '#fffdf6'); g.fillStyle = '#d8263a'; g.font = '900 10px sans-serif'; g.textAlign = 'center'; g.fillText('〜〜', 0, -41);
+    poly(g, [[12, -64], [20, -58], [20, -46], [14, -52]], '#a81c2c');   // へこみ
+    box(g, -4, -80 + a * 0.3, 12, 5, 2, '#aeb8c4'); face(g, -2, -28, 8, 'angry', -1);
+    for (const d of [-1, 1]) line(g, [[d * 20, -36], [d * 30, -26 - a * d]], INK, 4);
+  },
+  mud(g, f) {                                          // どろでできた、まんまるのだんご
+    const a = f ? 3 : -3;
+    for (const [x, y, r] of [[-26, -6, 8], [24, -4, 7]]) dot(g, x, y, r, '#6a4a2a');
+    dot(g, 0, -34, 32, '#7a5232'); dot(g, -8, -42, 22, '#946a42'); for (const [x, y] of [[10, -50], [16, -22], [-18, -22], [-2, -60]]) dot(g, x, y, 4, '#5a3a1c');
+    face(g, -6, -36, 10, 'angry', -1);
+    dot(g, -46, -62 + a, 10, '#7a5232'); dot(g, -50, -66 + a, 4, '#946a42'); line(g, [[-24, -44], [-40, -56 + a]], '#7a5232', 8);   // 投げるどろ
+  },
+  tire(g, f) {                                         // 空き地にすてられた、空気のぬけた大きなタイヤ
+    const a = f ? 5 : -5; legs(g, f, -14, 30);
+    g.save(); g.translate(0, -82 + a * 0.5); g.scale(1, 0.92);
+    dot(g, 0, 0, 74, '#26262e'); for (let i = 0; i < 18; i++) { const t = i / 18 * 6.283 + (f ? 0.17 : 0); box(g, Math.cos(t) * 66 - 6, Math.sin(t) * 66 - 6, 12, 12, 3, '#3a3a44'); }
+    dot(g, 0, 0, 44, '#4a4a56'); dot(g, 0, 0, 30, '#b9b3a1'); dot(g, 0, 0, 10, '#8a8478');
+    g.restore();
+    for (const x of [-26, 26]) { dot(g, x, -112, 13, '#ffffff'); dot(g, x - 3, -110, 6, '#d8263a'); } line(g, [[-44, -130], [-14, -118]], '#ffd84d', 6); line(g, [[44, -130], [14, -118]], '#ffd84d', 6);
+    poly(g, [[-28, -54], [28, -54], [20, -36], [-20, -36]], '#0e0e14'); for (const x of [-18, -2, 14]) poly(g, [[x, -54], [x + 8, -54], [x + 4, -45]], '#ffffff');
+    line(g, [[56, -108], [80, -126]], '#aeb8c4', 5); box(g, 74, -134, 14, 8, 2, '#8b96a5');   // パンクの原因の、ささったくぎ
+    poly(g, [[-22, -156], [-14, -178], [-4, -160], [6, -182], [14, -160], [24, -176], [26, -154]], '#f4c542');
+  },
+  signal(g, f) {                                       // 赤も黄も青もいっぺんに光らせる、こわれた信号機
+    const a = f ? 4 : -4; legs(g, f, -10, 22);
+    box(g, -8, -92, 16, 84, 3, '#6f747a');
+    box(g, -42, -178, 84, 92, 12, '#2c3038'); box(g, -42, -178, 84, 12, 8, '#4a505a');
+    [['#ff4a3a', -160], ['#ffd84d', -132], ['#4cd46a', -104]].forEach(([c, y]) => { g.globalAlpha = 0.35; dot(g, 0, y + 2, 20, c); g.globalAlpha = 1; dot(g, 0, y + 2, 12, c); });
+    for (const x of [-12, 12]) { dot(g, x, -160, 4, INK); } line(g, [[-20, -170], [-6, -166]], INK, 3); line(g, [[20, -170], [6, -166]], INK, 3);
+    line(g, [[-8, -98], [0, -104], [8, -98]], INK, 3);
+    line(g, [[-36, -186], [-28, -176]], '#ffd84d', 4); line(g, [[38, -188], [28, -176]], '#ffd84d', 4); line(g, [[0, -190], [0, -180]], '#ffd84d', 4);   // ちかちか
+    for (const d of [-1, 1]) { line(g, [[d * 42, -130], [d * 66, -118 - a * d], [d * 74, -140 - a * d]], '#4a505a', 10); box(g, d * 74 - 10, -158 - a * d, 20, 20, 4, d < 0 ? '#ff4a3a' : '#4cd46a'); }
+  },
+  pebble(g, f) {                                       // 小さくてかたい、じゃりいし
+    const a = f ? 2 : -2; legs(g, f, -8, 8);
+    poly(g, [[-22, -10], [-26, -30], [-14, -46], [8, -48], [24, -36], [22, -14], [6, -6]], '#8a8478'); poly(g, [[-22, -12], [-24, -30], [-12, -44], [0, -30], [-8, -16]], '#a8a296');
+    for (const [x, y] of [[10, -24], [14, -38]]) dot(g, x, y, 2.5, '#6a645a'); face(g, -6, -28 + a * 0.3, 7, 'angry', -1);
+  },
+  root(g, f) {                                         // うねうねのびる、木の根っこ
+    const a = f ? 4 : -4;
+    g.strokeStyle = '#8a6238'; g.lineCap = 'round';
+    for (const [x, w] of [[-10, 12], [10, 10], [2, 8]]) { g.lineWidth = w; g.beginPath(); g.moveTo(x, 0); g.quadraticCurveTo(x + 14, -30, x - 4, -56); g.stroke(); }
+    dot(g, 0, -62, 22, '#7a5232'); dot(g, -6, -66, 14, '#946a42'); face(g, -4, -62, 8, 'angry', -1);
+    g.lineWidth = 6; g.beginPath(); g.moveTo(-18, -66); g.quadraticCurveTo(-40, -80 + a, -58, -62 + a); g.stroke(); g.lineWidth = 3; g.beginPath(); g.moveTo(-58, -62 + a); g.lineTo(-66, -70 + a); g.moveTo(-58, -62 + a); g.lineTo(-64, -54 + a); g.stroke();
+    for (const [x, y] of [[-4, -86], [10, -84]]) line(g, [[x, y + 6], [x + 2, y - 4]], '#5fa04a', 4);
+  },
+  magma(g, f) {                                        // 地底からわく、熱いどろどろ
+    const a = f ? 3 : -3;
+    g.fillStyle = '#c2401c'; g.beginPath(); g.moveTo(-30, 0); g.quadraticCurveTo(-34, -44, 0, -50 + a); g.quadraticCurveTo(34, -44, 30, 0); g.fill();
+    g.fillStyle = '#ff7a2e'; g.beginPath(); g.moveTo(-22, -6); g.quadraticCurveTo(-24, -38, 0, -42 + a); g.quadraticCurveTo(18, -38, 14, -6); g.fill();
+    for (const [x, y, r] of [[-12, -22, 5], [10, -14, 4]]) dot(g, x, y, r, '#ffd84d');
+    face(g, -4, -32 + a * 0.5, 9, 'angry', -1); g.globalAlpha = 0.6; for (const [x, y] of [[-10, -62], [8, -68]]) dot(g, x, y + a, 4, '#ff9a5c'); g.globalAlpha = 1;
+  },
+  mogura(g, f) {                                       // ヘルメットをかぶった、どろだらけのもぐらの大将
+    const a = f ? 4 : -4; legs(g, f, -12, 26);
+    g.beginPath(); g.ellipse(0, -74, 60, 64, 0, 0, 7); g.fillStyle = '#5a3a28'; g.fill(); g.beginPath(); g.ellipse(-8, -70, 44, 50, 0, 0, 7); g.fillStyle = '#7a5440'; g.fill();
+    for (const [x, y] of [[30, -40], [-30, -30], [20, -110]]) dot(g, x, y, 7, '#4a2e1c');
+    g.beginPath(); g.ellipse(-50, -86, 20, 14, 0, 0, 7); g.fillStyle = '#f2a0b0'; g.fill(); dot(g, -66, -88, 6, '#d8607a');   // ピンクの鼻
+    for (const x of [-30, -6]) { dot(g, x, -108, 5, INK); } line(g, [[-38, -118], [-24, -114]], INK, 3); line(g, [[2, -118], [-12, -114]], INK, 3);
+    for (const y of [-92, -82]) line(g, [[-56, y], [-80, y - 4]], INK, 2);
+    g.beginPath(); g.arc(0, -126, 46, Math.PI, 0); g.fillStyle = '#f4c542'; g.fill(); box(g, -50, -130, 100, 10, 4, '#d8a52a'); dot(g, 0, -150, 12, '#fff6c9'); dot(g, 0, -150, 8, '#ffe14a');   // ライト付きヘルメット
+    for (const d of [-1, 1]) { line(g, [[d * 54, -70], [d * 80, -56 - a * d]], '#5a3a28', 14); for (let i = -1; i <= 1; i++) line(g, [[d * 82, -56 - a * d], [d * 94, -62 + i * 7 - a * d]], '#efe6d2', 4); }
+  },
+  coreking(g, f) {                                     // 地球のまん中でねむっていた、マグマの大魔神
+    const a = f ? 4 : -4; g.save(); g.scale(0.88, 0.88);
+    for (const d of [-1, 1]) { line(g, [[d * 20, -30], [d * 30, 0 + (d * a > 0 ? -4 : 0)]], '#3a1a12', 18); box(g, d * 30 - 16, -8, 32, 10, 4, '#2a120c'); }
+    poly(g, [[-70, -40], [-80, -130], [-46, -176], [46, -176], [80, -130], [70, -40], [40, -24], [-40, -24]], '#3a1a12');   // 岩の体
+    poly(g, [[-58, -50], [-64, -126], [-36, -162], [0, -168], [-20, -120], [-40, -60]], '#5a2a18');
+    g.strokeStyle = '#ff7a2e'; g.lineWidth = 5; g.lineCap = 'round'; for (const pts of [[[-50, -70], [-30, -90], [-40, -110]], [[40, -60], [24, -86], [44, -120]], [[-10, -40], [6, -60], [-4, -78]]]) { g.beginPath(); pts.forEach((p, i) => i ? g.lineTo(p[0], p[1]) : g.moveTo(p[0], p[1])); g.stroke(); }   // マグマのひび
+    dot(g, 0, -64, 18, '#ffd84d'); dot(g, 0, -64, 11, '#ff7a2e');
+    for (const d of [-1, 1]) { poly(g, [[d * 10, -136], [d * 40, -150], [d * 38, -128], [d * 16, -122]], '#ffe14a'); line(g, [[d * 8, -142], [d * 42, -158]], INK, 6); }
+    box(g, -30, -112, 60, 18, 6, '#1a0806'); for (let x = -26; x < 26; x += 11) poly(g, [[x, -112], [x + 9, -112], [x + 4.5, -102]], '#ff9a3c');
+    for (const [x, h] of [[-40, 30], [-14, 40], [14, 40], [40, 30]]) { poly(g, [[x - 12, -174], [x + a * 0.6, -174 - h], [x + 12, -174]], '#ff5a1f'); poly(g, [[x - 6, -174], [x + a * 0.4, -174 - h * 0.6], [x + 6, -174]], '#ffd84d'); }   // 頭の炎
+    for (const d of [-1, 1]) { line(g, [[d * 70, -110], [d * 98, -90 - a * d], [d * 104, -60 - a * d]], '#3a1a12', 20); dot(g, d * 104, -56 - a * d, 16, '#5a2a18'); dot(g, d * 104, -56 - a * d, 7, '#ff7a2e'); }
+    g.restore();
+  },
+
   /* ---------- 神への反逆編と、聖夜の敵 ---------- */
   feather(g, f) {                                      // てんしの羽と輪をつけた、ほこり
     const a = f ? 8 : -4;

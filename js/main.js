@@ -150,12 +150,13 @@ function renderPrep() {
 /* ---------- ステージの地図 ---------- */
 /* 冒険は5つ。進み具合は別々に記録する（key は save の中の名前、per は1章のステージ数、
    hp はペン立ての体力を決める数、open は遊べる条件、note はボタンの小さな説明） */
+const DESK_END = 50; // デジタルの世界が開くステージ（図かんの旅のもとの最後。地上編・地中編はこのあとに足した）
 const ROUTES = {
   main:  { name: '図かんの旅', key: 'cleared', stages: STAGES, chapters: CHAPTERS, per: 5, nodes: [[10, 68], [30, 44], [50, 70], [69, 44], [88, 60]], hp: i => i, note: () => '' },
   story: { name: '授業中ストーリー', key: 'story', stages: STORY, chapters: STORY_CHAPTERS, per: 3, nodes: [[17, 66], [50, 42], [83, 62]], hp: i => i * 2.5, note: () => '・進化メダルがもらえる' },
   rebel: { name: '神への反逆編', key: 'rebel', stages: REBEL, chapters: REBEL_CHAPTERS, per: 5, nodes: [[10, 44], [30, 70], [50, 42], [70, 70], [89, 44]], hp: i => 20 + i * 1.5, open: hasGod, end: REBEL_END, note: () => hasGod() ? '・全部クリアで破壊の神が進化' : `・ステージ${GOD.stage}クリアで開く` },
-  super: { name: '超スーパー激ムズコース', key: 'sup', stages: SUPER, chapters: SUPER_CHAPTERS, per: 7, nodes: [[8, 70], [22, 42], [36, 70], [50, 42], [64, 70], [78, 42], [92, 66]], hp: () => STAGES.length, note: () => `・1回だけ挑戦できる・シール${SUPER[Math.min(save.sup, SUPER.length - 1)].reward}枚` },
-  digi:  { name: '文房具はもういらない！？挑めデジタルの世界', key: 'digi', stages: DIGI, chapters: DIGI_CHAPTERS, per: 5, nodes: [[10, 66], [30, 42], [50, 68], [70, 42], [89, 62]], hp: i => STAGES.length + i * 2, open: () => save.cleared >= STAGES.length, end: DIGI_END, note: () => save.cleared < STAGES.length ? `・ステージ${STAGES.length}クリアで開く` : save.owned.includes('tablet') ? '・むずかしさ★10' : '・むずかしさ★10・全部クリアで限定キャラ' },
+  super: { name: '超スーパー激ムズコース', key: 'sup', stages: SUPER, chapters: SUPER_CHAPTERS, per: 7, nodes: [[8, 70], [22, 42], [36, 70], [50, 42], [64, 70], [78, 42], [92, 66]], hp: () => DESK_END, note: () => `・1回だけ挑戦できる・シール${SUPER[Math.min(save.sup, SUPER.length - 1)].reward}枚` },
+  digi:  { name: '文房具はもういらない！？挑めデジタルの世界', key: 'digi', stages: DIGI, chapters: DIGI_CHAPTERS, per: 5, nodes: [[10, 66], [30, 42], [50, 68], [70, 42], [89, 62]], hp: i => DESK_END + i * 2, open: () => save.cleared >= DESK_END, end: DIGI_END, note: () => save.cleared < DESK_END ? `・ステージ${DESK_END}クリアで開く` : save.owned.includes('tablet') ? '・むずかしさ★10' : '・むずかしさ★10・全部クリアで限定キャラ' },
   holy:  { name: '聖夜の破壊神', key: 'holy', stages: HOLY, chapters: HOLY_CHAPTERS, per: 5, nodes: [[10, 66], [30, 42], [50, 68], [70, 42], [89, 60]], hp: i => 8 + i * 3, open: () => openEvents().some(e => e.id === 'xmas'), end: HOLY_END, note: () => hasSkin() ? '・クリスマスのイベント' : '・クリスマスのイベント・全部クリアで破壊の神の衣装がもらえる' }
 };
 const routeOpen = k => !ROUTES[k].open || ROUTES[k].open();
@@ -184,7 +185,7 @@ function sortie(i, from) {
 function renderStages() {
   if (!routeOpen(route)) goFront();                    // 季節のコースが終わったとき
   const R = ROUTES[route], { stages, chapters, per, nodes } = R, cleared = save[R.key], story = route === 'story', sup = route === 'super';
-  const tabs = el('div', 'chapterTabs' + (story ? ' six' : chapters.length === 4 ? ' four' : '')); tabs.hidden = chapters.length < 2;
+  const tabs = el('div', 'chapterTabs' + (story ? ' six' : chapters.length === 4 ? ' four' : chapters.length > 10 ? ' seven' : '')); tabs.hidden = chapters.length < 2;
   chapters.forEach((c, i) => {
     const b = button(`${c.name.replace('　', '<br>')}`, () => { chapterNo = i; pickedEvent = null; if (i * per <= cleared) picked = Math.min(cleared, i * per + per - 1); renderStages(); });
     b.style.setProperty('--c', c.color); b.setAttribute('aria-pressed', i === chapterNo);
@@ -765,7 +766,7 @@ $('clearGo').onclick = () => {
     const R = ROUTES[k];
     if (!R || !(n >= 0 && n < R.stages.length)) return;
     if (save[R.key] > n) { $('adminMsg').textContent = `${R.name}は、もうステージ${save[R.key]}までクリアしています。`; return; }
-    const later = k === 'rebel' && !hasGod() ? `（図かんの旅のステージ${GOD.stage}をクリアすると出てきます）` : k === 'digi' && !routeOpen(k) ? `（図かんの旅のステージ${STAGES.length}をクリアすると出てきます）` : routeOpen(k) ? '' : '（開催中だけ出てきます）';
+    const later = k === 'rebel' && !hasGod() ? `（図かんの旅のステージ${GOD.stage}をクリアすると出てきます）` : k === 'digi' && !routeOpen(k) ? `（図かんの旅のステージ${DESK_END}をクリアすると出てきます）` : routeOpen(k) ? '' : '（開催中だけ出てきます）';
     const mate = UNITS.find(u => u.course === k && n + 1 >= R.stages.length && !save.owned.includes(u.id));
     return adminDo(`${R.name}をステージ${n + 1}までクリアにしました${later}${mate ? `。「${mate.name}」が仲間になりました` : ''}`, () => { save[R.key] = n + 1; if (k === 'main') save.wait = 0; });
   }
@@ -943,6 +944,7 @@ function clearMain(i) {
     if (save.cleared === GOD.stage) text += `\n限定キャラ「${GOD.name}」が仲間になった！\n戦闘中、空にいる姿をタップしよう。\n新しい冒険「神への反逆編」も開いた！`;
     if (save.cleared === STAGES.length) text += '\n図かんの旅もこれでおしまい。全ステージクリア、おめでとう！';
     else if (save.cleared % 5 === 0) text += `\n${CHAPTERS[save.cleared / 5].name}が開いた！`;
+    if (save.cleared === DESK_END) text += '\nさらに、新しい冒険「文房具はもういらない！？挑めデジタルの世界」も開いた！';
   }
   store();
   return text;
@@ -1140,6 +1142,36 @@ const WORLD = {
     if (k === 1) { g.strokeStyle = '#5fe8ff'; g.lineWidth = 6; for (const r of [26, 50, 74]) { g.beginPath(); g.arc(x + 210, b - 220, r, Math.PI * 1.25, Math.PI * 1.75); g.stroke(); } dot(g, x + 210, b - 206, 10, '#5fe8ff'); }
     if (k === 2) { box(g, x + 120, b - 300, 70, 120, 12, '#0e1a3a'); box(g, x + 126, b - 292, 58, 96, 6, '#2fd0ff'); dot(g, x + 155, b - 188, 4, '#e8f6ff'); box(g, x + 250, b - 260, 120, 80, 6, '#e8f6ff'); poly(g, [[x + 296, b - 246], [x + 296, b - 206], [x + 306, b - 214], [x + 314, b - 198], [x + 320, b - 201], [x + 312, b - 217], [x + 324, b - 219]], '#1a1f3a'); }   // マウスのやじるし
     g.textAlign = 'center';
+  } },
+  surface: { ground: ['#b9b3a1', '#9a937f'], far(x, b, k) {       // 地上編：町の家、信号機と電柱、公園のすべり台
+    g.globalAlpha = 0.9;
+    if (k === 0) for (const [p, w, h, c, r] of [[20, 150, 130, '#f2e2c4', '#c8553f'], [200, 170, 170, '#dfeaf2', '#3f6a9a']]) {
+      box(g, x + p, b - h, w, h, 3, c); poly(g, [[x + p - 14, b - h + 2], [x + p + w / 2, b - h - 62], [x + p + w + 14, b - h + 2]], r);
+      for (const q of [0.18, 0.6]) { box(g, x + p + w * q, b - h + 26, 38, 32, 3, '#9fd0ef'); line(g, [[x + p + w * q + 19, b - h + 26], [x + p + w * q + 19, b - h + 58]], c, 3); }
+      box(g, x + p + w * 0.42, b - 62, 30, 62, 3, '#8a5a3a'); dot(g, x + p + w * 0.42 + 24, b - 32, 3, '#ffd84d');
+    }
+    if (k === 1) {
+      box(g, x + 60, b - 300, 14, 300, 3, '#8f8a80'); for (const q of [250, 270]) line(g, [[x + 46, b - q], [x + 88, b - q]], '#6f6a62', 5);   // 電柱と電線
+      g.globalAlpha = 0.6; g.strokeStyle = '#4a4640'; g.lineWidth = 2; for (const q of [250, 270]) { g.beginPath(); g.moveTo(x - 360, b - q); g.quadraticCurveTo(x - 150, b - q + 30, x + 67, b - q); g.stroke(); } g.globalAlpha = 0.9;
+      box(g, x + 250, b - 220, 10, 220, 2, '#6f747a'); box(g, x + 214, b - 268, 82, 42, 8, '#3a3f46');                             // 信号機
+      [['#ff5a4a', 0], ['#ffd84d', 1], ['#4cd46a', 2]].forEach(([c, i]) => { g.globalAlpha = i === 0 ? 1 : 0.35; dot(g, x + 232 + i * 23, b - 247, 9, c); }); g.globalAlpha = 0.9;
+      line(g, [[x + 330, b], [x + 330, b - 90]], '#7a5232', 12); dot(g, x + 330, b - 120, 46, '#5fa04a'); dot(g, x + 304, b - 100, 30, '#6db455'); dot(g, x + 358, b - 104, 30, '#4f8f3e');
+    }
+    if (k === 2) {
+      line(g, [[x + 90, b], [x + 90, b - 130]], '#d8453a', 6); line(g, [[x + 120, b], [x + 120, b - 130]], '#d8453a', 6);              // すべり台
+      for (let q = 20; q < 130; q += 24) line(g, [[x + 90, b - q], [x + 120, b - q]], '#d8453a', 4);
+      box(g, x + 84, b - 138, 44, 12, 3, '#ffd84d'); poly(g, [[x + 120, b - 136], [x + 128, b - 128], [x + 250, b - 12], [x + 250, b], [x + 236, b], [x + 120, b - 120]], '#4aa8e0');
+      for (const [p, r] of [[300, 54], [372, 40]]) { line(g, [[x + p, b], [x + p, b - r * 1.6]], '#7a5232', 12); dot(g, x + p, b - r * 2.1, r, '#5fa04a'); dot(g, x + p - r * 0.5, b - r * 1.7, r * 0.6, '#6db455'); }
+    }
+    g.globalAlpha = 0.85; for (const [p, q, r] of [[60, 300, 26], [92, 306, 34], [126, 298, 24]]) dot(g, x + p + k * 90, b - q, r, '#ffffff');   // 雲
+  } },
+  under: { ground: ['#5a3a22', '#3e2716'], far(x, b, k, n) {       // 地中編：土の層、根っこ、石、水晶、マグマ
+    g.globalAlpha = 0.5; [[340, '#3a2616'], [250, '#4a3020'], [160, '#5a3a26']].forEach(([q, c], i) => { g.fillStyle = c; g.beginPath(); g.moveTo(x, b - q); for (let p = 0; p <= 420; p += 70) g.quadraticCurveTo(x + p + 35, b - q + ((p / 70 + i + n) % 2 ? 18 : -18), x + p + 70, b - q); g.lineTo(x + 420, b - q + 60); g.lineTo(x, b - q + 60); g.fill(); });
+    g.globalAlpha = 0.8;
+    for (const [p, q, r] of [[40, 90, 14], [150, 200, 10], [300, 60, 16], [370, 230, 9], [220, 120, 8]]) { g.fillStyle = '#8a7a6a'; g.beginPath(); g.ellipse(x + p, b - q, r * 1.4, r, 0.3, 0, 7); g.fill(); }   // 小石
+    if (k === 0) { g.strokeStyle = '#a07a4a'; g.lineCap = 'round'; for (const [p, d] of [[80, 1], [250, -1]]) { g.lineWidth = 10; g.beginPath(); g.moveTo(x + p, b - 360); g.quadraticCurveTo(x + p + 40 * d, b - 290, x + p, b - 220); g.quadraticCurveTo(x + p - 30 * d, b - 180, x + p + 10 * d, b - 140); g.stroke(); g.lineWidth = 5; g.beginPath(); g.moveTo(x + p + 6 * d, b - 260); g.quadraticCurveTo(x + p + 60 * d, b - 240, x + p + 70 * d, b - 200); g.stroke(); } }
+    if (k === 1) for (const [p, h, c] of [[120, 120, '#9fe8ff'], [150, 80, '#c8a8ff'], [176, 100, '#9fe8ff'], [300, 70, '#c8a8ff']]) { poly(g, [[x + p - 14, b], [x + p - 10, b - h * 0.8], [x + p, b - h], [x + p + 10, b - h * 0.8], [x + p + 14, b]], c); g.globalAlpha = 0.5; poly(g, [[x + p - 4, b - 8], [x + p, b - h + 10], [x + p + 4, b - 8]], '#ffffff'); g.globalAlpha = 0.8; }
+    if (k === 2) { g.fillStyle = '#ff6a1c'; g.beginPath(); g.ellipse(x + 220, b - 6, 150, 22, 0, 0, 7); g.fill(); g.fillStyle = '#ffd84d'; g.beginPath(); g.ellipse(x + 220, b - 8, 90, 10, 0, 0, 7); g.fill(); for (const [p, q, r] of [[170, 34, 9], [240, 52, 7], [280, 30, 10]]) dot(g, x + p, b - q, r, '#ff8a3c'); }
   } }
 };
 /* 奥の景色。手前より半分の速さで動かして、奥行きを出す */
