@@ -1151,11 +1151,10 @@ const WORLD = {
     if (k === 2) { box(g, x + 120, b - 300, 70, 120, 12, '#0e1a3a'); box(g, x + 126, b - 292, 58, 96, 6, '#2fd0ff'); dot(g, x + 155, b - 188, 4, '#e8f6ff'); box(g, x + 250, b - 260, 120, 80, 6, '#e8f6ff'); poly(g, [[x + 296, b - 246], [x + 296, b - 206], [x + 306, b - 214], [x + 314, b - 198], [x + 320, b - 201], [x + 312, b - 217], [x + 324, b - 219]], '#1a1f3a'); }   // マウスのやじるし
     g.textAlign = 'center';
   } },
-  tapecave: { ground: ['#5c5c5c', '#444444'], far(x, b, k, n) {   // 色がない世界の文房具の世界：白と黒と灰色だけ。石のかべ、白いあかり、たれ下がるテープ
+  tapecave: { ground: ['#5c5c5c', '#444444'], far(x, b, k, n) {   // 色がない世界の文房具の世界：白と黒と灰色だけ。石のかべと、たれ下がるテープ（あかりは置かない）
     g.globalAlpha = 0.6;
     for (let r = 0; r < 7; r++) for (let c = 0; c < 6; c++) box(g, x + c * 72 + (r % 2) * 36 - 36, b - 60 - r * 48, 68, 44, 4, (r + c + n) % 3 ? '#3c3c3c' : '#4a4a4a');
     g.globalAlpha = 0.9;
-    for (const p of [60, 300]) { box(g, x + p - 5, b - 200, 10, 46, 2, '#6a6a6a'); poly(g, [[x + p - 12, b - 200], [x + p, b - 236 - (n % 2) * 6], [x + p + 12, b - 200]], '#d8d8d8'); poly(g, [[x + p - 6, b - 200], [x + p, b - 222], [x + p + 6, b - 200]], '#ffffff'); g.globalAlpha = 0.16; dot(g, x + p, b - 214, 60, '#ffffff'); g.globalAlpha = 0.9; }   // 白いあかり
     for (const [p, h] of [[130, 120], [180, 80], [380, 150]]) { g.globalAlpha = 0.55; box(g, x + p, b - 380, 22, h + 40, 2, '#f2f2f2'); g.globalAlpha = 0.9; poly(g, [[x + p, b - 340 + h], [x + p + 22, b - 340 + h], [x + p + 16, b - 330 + h], [x + p + 8, b - 336 + h]], '#f2f2f2'); }   // たれ下がるテープ
     if (k === 1) { g.strokeStyle = '#d0d0d0'; g.lineWidth = 16; g.beginPath(); g.arc(x + 240, b - 34, 34, 0, 7); g.stroke(); dot(g, x + 240, b - 34, 18, '#3c3c3c'); }   // 大きなテープの輪
     if (k === 2) for (let i = 0; i < 4; i++) { g.globalAlpha = 0.3; g.strokeStyle = i % 2 ? '#bdbdbd' : '#ffffff'; g.lineWidth = 8; g.beginPath(); g.arc(x + 210, b - 120, 90 - i * 11, Math.PI, 0); g.stroke(); }   // おくで光る、白い光
