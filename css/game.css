@@ -446,6 +446,9 @@ kbd { font: inherit; font-size: 11px; font-weight: 400; color: var(--dim); }
 .routes .digi:disabled { opacity: .6; }
 .skyLead.digi { border-color: #5fe8ff; background: linear-gradient(120deg, #050a24, #173a7a); }
 .skyLead.digi b { color: #bff6ff; }
+/* 図かんの旅：地上編・地中編がふえて14章。広い画面は7つずつ2段、せまい画面は5つずつ */
+.chapterTabs.seven { grid-template-columns: repeat(7, minmax(0, 1fr)); }
+@media (max-width: 760px) { .chapterTabs.seven { grid-template-columns: repeat(5, minmax(0, 1fr)); } }
 .skinPick { justify-content: flex-start; gap: 8px; } .skinPick button { color: var(--ink); } .skinPick [aria-pressed=true] { background: var(--yellow); }
 #god.rebel b { color: #ffc08a; }
 @media (max-width: 760px) { .chapterTabs.four { grid-template-columns: 1fr 1fr; } .skyLead { grid-template-columns: 72px minmax(0, 1fr); padding: 10px 12px; } .skyLead canvas { width: 72px; height: 72px; } #god b { text-align: center; } }
