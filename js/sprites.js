@@ -1457,13 +1457,13 @@ function drawFormBack(g, evo) {
 /* 一度描いた絵は保存して使い回す（毎回描くより速い）。evo：0=最初の姿 1=第二形態 2=第三形態 3=第四形態 …。
    絵のある部分だけを切り取って持つので、たくさん並んでも軽い */
 const SPRITE = { size: 220, ox: 110, oy: 190, scale: 2 };
-const MONO = new Set(['nijitape']);                   // プレイヤーの絵のとおり、色をつけないキャラ
+const MONO = new Set(['nijitape', 'tapebit', 'tapeball', 'gumking']);   // 色をつけないキャラ（プレイヤーの絵のテープ台と、色がない世界だけの敵）。ほかの敵も、色がない世界では mono で白黒にする
 const spriteCache = new Map(), SPRITE_MAX = 180;      // 古いものから捨てて、メモリを使いすぎないようにする
-const spriteKey = (name, f, evo) => name + (f ? 1 : 0) + 'e' + (Number(evo) || 0);
+const spriteKey = (name, f, evo, mono) => name + (f ? 1 : 0) + 'e' + (Number(evo) || 0) + (mono && !MONO.has(name) ? 'm' : '');
 let sketch = null;                                    // 下書き用の画用紙（1枚を使い回す）
-function sprite(name, f, evo) {
+function sprite(name, f, evo, mono) {
   evo = Number(evo) || 0;
-  const key = spriteKey(name, f, evo), old = spriteCache.get(key), third = evo >= 2 && EVO[name], color = third && formColor(name, evo);
+  const key = spriteKey(name, f, evo, mono), old = spriteCache.get(key), third = evo >= 2 && EVO[name], color = third && formColor(name, evo);
   if (old) { spriteCache.delete(key); spriteCache.set(key, old); return old; }   // 使ったものを、いちばん新しい所へ
   const k = SPRITE.scale, px = SPRITE.size * k;
   const make = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
@@ -1494,7 +1494,7 @@ function sprite(name, f, evo) {
   if (third) { ring(shape(color), 19); ring(shape('#ffd95a'), 14); } else if (evo) ring(shape('#f4c542'), 12);
   ring(shape('#fffdf6'), 7);
   cut(o, 0, 0);
-  if (MONO.has(name)) {                                // 色をつけないキャラは、進化のかざりもふくめて白黒（灰色）にする
+  if (MONO.has(name) || mono) {                                // 色をつけないキャラは、進化のかざりもふくめて白黒（灰色）にする
     const im = o.getImageData(0, 0, w, h), d = im.data;
     for (let i = 0; i < d.length; i += 4) { const v = Math.round(d[i] * 0.3 + d[i + 1] * 0.59 + d[i + 2] * 0.11); d[i] = d[i + 1] = d[i + 2] = v; }
     o.putImageData(im, 0, 0);
@@ -1506,13 +1506,13 @@ function sprite(name, f, evo) {
 }
 
 /* カードや図鑑用：キャンバスいっぱいに1体を描く */
-function drawIcon(canvas, name, evo) {
+function drawIcon(canvas, name, evo, mono) {
   const g = canvas.getContext('2d');
   g.clearRect(0, 0, canvas.width, canvas.height);
   const wide = { bombpen: 21, cleaner: 13, laser: 4, binder: 4, inkship: 4, projector: 16, lampking: 18, robot: 8, telescope: 4, cutter: 8, keysnake: 4, yotobari: 2, yukishiro: 12, hoshiochi: 1, tree: 0.1 }[name] || 0;      // 横長のキャラは、中心をずらして少し小さく
   const unit = UNITS.find(u => u.id === name);
   const tall = name.startsWith('it_') ? 104 : ENEMIES[name] && ENEMIES[name].boss ? 178 : unit && unit.drawer >= 6 ? 180 : wide || unit && unit.drawer === 4 ? 158 : 140;
-  const p = sprite(name, 0, evo), low = name.startsWith('it_') ? 0.8 : evo >= 2 ? 0.9 : 0.94;
+  const p = sprite(name, 0, evo, mono), low = name.startsWith('it_') ? 0.8 : evo >= 2 ? 0.9 : 0.94;
   // 大きな絵は、わくに収まるまで縮める
   const s = Math.min(canvas.height / tall, canvas.width * 0.98 / p.w, canvas.height * low * 0.98 / -p.y);
   const left = Math.max(canvas.width * 0.01, Math.min(canvas.width * 0.99 - p.w * s, canvas.width / 2 + (p.x - wide) * s));

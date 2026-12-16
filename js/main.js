@@ -114,11 +114,11 @@ function el(tag, cls, html) {
   return e;
 }
 function button(label, fn, cls) { const b = el('button', cls, label); b.onclick = fn; return b; }
-function icon(id, evo) {
+function icon(id, evo, mono) {   // mono：白黒にする（色がない世界の敵）
   const c = document.createElement('canvas');
   c.width = c.height = 150;
-  if (!eye || spriteCache.has(spriteKey(id, 0, evo))) drawIcon(c, id, evo);
-  else { c.pic = [id, evo]; eye.observe(c); }           // 文具が600体以上いるので、画面に入ってから描く
+  if (!eye || spriteCache.has(spriteKey(id, 0, evo, mono))) drawIcon(c, id, evo, mono);
+  else { c.pic = [id, evo, mono]; eye.observe(c); }           // 文具が600体以上いるので、画面に入ってから描く
   return c;
 }
 const eye = !window.IntersectionObserver ? null : new IntersectionObserver(list => { for (const e of list) if (e.isIntersecting) { eye.unobserve(e.target); drawIcon(e.target, ...e.target.pic); } }, { rootMargin: '150px' });
@@ -285,7 +285,7 @@ function foesBox(s) {
   const foes = el('div', 'foes');
   for (const id of new Set([...s.waves.map(w => w.e), ...s.onHalf, ...(s.guest ? [s.guest] : [])])) {
     const e = ENEMIES[id], d = el('div');
-    d.append(icon(id));
+    d.append(icon(id, 0, s.theme === 'tapecave'));   // 色がない世界の敵は白黒で見せる
     d.insertAdjacentHTML('beforeend', `${e.name}<br>${typeTag(e.type)}`);
     foes.append(d);
   }
@@ -1074,7 +1074,7 @@ function put(name, frame, x, y, o) {
   g.translate(x, y);
   if (o.rot) g.rotate(o.rot);
   if (o.s) g.scale(o.flip ? -o.s : o.s, o.s);
-  const p = sprite(name, frame, o.evo);
+  const p = sprite(name, frame, o.evo, o.mono);
   g.drawImage(p.img, p.x, p.y, p.w, p.h);
   g.restore();
 }
@@ -1318,7 +1318,7 @@ function drawFighter(f) {
     for (const k of [-1, 1]) line(g, [[f.x + k * 92, y - 190], [f.x + k * 80, y - 206], [f.x + k * 98, y - 214], [f.x + k * 88, y - 232]], '#ff4a2e', 6);
   }
   g.fillStyle = 'rgba(10,25,30,.35)'; g.beginPath(); g.ellipse(f.x, y + 2, 28 * s, 6, 0, 0, 7); g.fill();
-  put(f.def.id, frame, x, y + bob, { rot, s, evo: f.evo, flip: f.side === -1 && !f.def.type });
+  put(f.def.id, frame, x, y + bob, { rot, s, evo: f.evo, flip: f.side === -1 && !f.def.type, mono: f.side === -1 && !!battle.stage && battle.stage.theme === 'tapecave' });   // 色がない世界では、敵はみんな白黒
   if (f.slow > 0) { g.fillStyle = 'rgba(255,243,209,.9)'; g.beginPath(); g.ellipse(f.x, y, 26 * s, 6, 0, 0, 7); g.fill(); }
   if (f.stop > 0) { g.save(); g.translate(f.x, y - 34 * s); g.rotate(-0.25); g.globalAlpha = 0.75; g.fillStyle = '#e6cf95'; g.fillRect(-42 * s, -9, 84 * s, 18); g.restore(); }
   const low = y - (boss ? 196 : 112);
@@ -1422,7 +1422,7 @@ function draw(dt) {
   if (duel) drawLamp(top + 24, battle.seats[-1].lamp, true);
   drawLamp(top + 24, me().lamp);
   put('penstand', 0, battle.baseL - 35, GROUND + 4, { rot: (battle.playerHp / battle.playerMax - 1) * 0.12, s: 1.15 });
-  put(duel ? 'penstand' : 'bin', 0, battle.baseR + 35, GROUND + 4, { rot: (1 - battle.enemyHp / battle.enemyMax) * 0.12, s: 1.15, flip: !!duel });
+  put(duel ? 'penstand' : 'bin', 0, battle.baseR + 35, GROUND + 4, { rot: (1 - battle.enemyHp / battle.enemyMax) * 0.12, s: 1.15, flip: !!duel, mono: !!battle.stage && battle.stage.theme === 'tapecave' });
   [...battle.fighters].sort((a, b) => (a.id * 7) % 22 - (b.id * 7) % 22).forEach(drawFighter);
   if (!duel) drawAllTags();
   for (const w of duel ? [battle.seats[1].weight, battle.seats[-1].weight] : [battle.weight]) if (w.falling > 0) {
