@@ -26,6 +26,9 @@ const TYPES = {
    unlock:このステージ数をクリアすると仲間になる（0 は最初から）
    drawer:ひきだしから出る文具。2=レア 3=激レア 4=超激レア 6=限定 7=伝説レア 8=秘伝レア（ガチャには出ない）
    lastCut:章の最後のボスを、この回数の攻撃で倒す
+   stretch:{ reach, every, rate } 進みながら every 秒ごとに刃をのばし、reach までの敵全員を、攻撃力の rate 倍で切る
+   summon:{ id, every, max, hp, atk } every 秒ごとに手下（MINIONS[id]）を呼ぶ。同時に max 体まで。手下の体力と攻撃は、呼んだ文具の hp 倍・atk 倍
+   near:この距離より近い敵には、攻撃の見た目がちがう（スミリュウ：近くは紫のほのお、遠くは紫の魔法陣）
    months:限定キャラが、ガチャに出る月
    evo:Lv5で進化した、第二形態の名前（第三形態は、下の THIRD にある） */
 const UNITS = [
@@ -78,7 +81,7 @@ const UNITS = [
   { id: 'keysnake', name: 'キーボード大蛇', evo: 'キーボード八岐大蛇', cost: 1350, hp: 2400, atk: 250, range: 170, speed: 66, interval: 1, windup: 0.22, kb: 2, cd: 34, drawer: 4, area: true, slow: 1, note: 'つながったキーの体で、休まずなぎはらう。' },
 
   /* 限定キャラ：とても強いかわりに、呼ぶ値段がとても高い。決まった月だけガチャに出る */
-  { id: 'yotobari', name: '漆黒の墨つぼ ヨトバリ', evo: '漆黒の大墨つぼ ヨトバリ', cost: 2600, hp: 5250, atk: 1900, range: 380, speed: 34, interval: 3.8, windup: 0.8, kb: 2, cd: 75, drawer: 6, months: [3, 6, 9, 12], area: true, slow: 3, fx: 'night', shout: '夜のとばり', note: '夜そのものを墨にした、黒い墨つぼ。広い範囲を闇で包み、どの属性にも大ダメージ。' },
+  { id: 'yotobari', name: '漆黒の墨つぼ ヨトバリ', evo: '漆黒の大墨つぼ ヨトバリ', cost: 2600, hp: 5250, atk: 1900, range: 380, speed: 34, interval: 3.8, windup: 0.8, kb: 2, cd: 75, drawer: 6, months: [3, 6, 9, 12], area: true, slow: 3, fx: 'magic', shout: '夜のとばり', note: '夜そのものを墨にした、黒い墨つぼ。三日月の杖をふると、敵の足もとに紫の魔法陣が開き、広い範囲をまとめて倒す。どの属性にも大ダメージ。' },
   { id: 'yukishiro', name: '白銀の彫刻刀 ユキシロ', evo: '白銀の大彫刻刀 ユキシロ', cost: 2400, hp: 6500, atk: 650, range: 120, speed: 120, interval: 0.8, windup: 0.15, kb: 2, cd: 65, drawer: 6, months: [1, 4, 7, 10], area: true, crit: 0.35, revive: true, fx: 'slash', note: '雪のように白い刃。目にも止まらぬ速さで彫りつづけ、倒れても一度だけよみがえる。' },
   { id: 'hoshiochi', name: '流星の文鎮 ホシオチ', evo: '流星の大文鎮 ホシオチ', cost: 2500, hp: 15000, atk: 1200, range: 170, speed: 30, interval: 3, windup: 0.6, kb: 0, cd: 80, drawer: 6, months: [2, 5, 8, 11], area: true, push: 0.6, bossKill: 1.5, fx: 'boom', shout: '星おとし', note: '空から落ちてきた石の文鎮。一歩も引かず、すべての属性の攻撃を半分に受ける。' },
 
@@ -92,13 +95,13 @@ const UNITS = [
     note: 'はじめてプレイヤーが作ったキャラ。色がない世界から来た、にこにこ顔のテープ台。セロハンテープを遠くまでのばして、敵をぐるぐる巻きにしてやっつける。近よらずに、遠くからだけ攻撃する。' },
 
   /* 秘伝：ガチャからは出ない。超スーパー激ムズコースを7つともクリアすると仲間になる、いちばん強い文具 */
-  { id: 'sumiryu', name: '秘伝の巻物 スミリュウ', evo: '秘伝奥義の巻物 スミリュウ', cost: 5000, hp: 1e9, atk: 100000, range: 420, speed: 60, interval: 2.5, windup: 0.6, kb: 0, cd: 150, drawer: 8, area: true, crit: 0.3, stop: 1, revive: true, lastCut: 1, fx: 'night', shout: '秘伝・墨龍破', note: '古い巻物に封じられていた、墨の龍。ひと吹きで戦場を墨に染め、どんなよごれも消し飛ばす。' },
+  { id: 'sumiryu', name: '秘伝の巻物 スミリュウ', evo: '秘伝奥義の巻物 スミリュウ', cost: 5000, hp: 1e9, atk: 100000, range: 420, speed: 60, interval: 2.5, windup: 0.6, kb: 0, cd: 150, drawer: 8, area: true, crit: 0.3, revive: true, lastCut: 1, fx: 'ryu', near: 170, summon: { id: 'miniryu', every: 10, max: 6, hp: 0.02, atk: 0.06 }, shout: '秘伝・墨龍破', note: '古い巻物に封じられていた、墨の龍。遠くの敵は紫の魔法陣で、近くの敵は紫のほのおで消し飛ばす。10秒ごとに、ちっちゃい竜の手下を呼ぶ。' },
   /* 季節限定の伝説レア：months の月（と、season の季節イベントを全員に開いている間）だけ、ほかの伝説レアと同じ確率で出る */
   { id: 'santafude', name: '聖夜爆走！サンタふでばこ！', evo: '超聖夜爆走！サンタふでばこ！', cost: 3000, hp: 1e6, atk: 5000, range: 320, speed: 95, interval: 2.4, windup: 0.5, kb: 1, cd: 80, drawer: 7, months: [12], season: 'xmas', area: true, stop: 1.5, heal: 0.2, coin: 3, lastCut: 5, fx: 'xmas', shout: 'メリークリスマス', note: 'えんぴつトナカイが引く、ものさしのそりで夜空をかける。星と雪をまいて敵をまとめて止め、味方には元気のプレゼントを配る。' },
   /* 伝説レア：どのひきだしからも、1体ごとに10万回に1回だけ出る。
      randcut は攻撃が、monokeshi は体力が、けたちがい。monokeshi の攻撃は「けしごむ番」と同じ */
   { id: 'monokeshi', name: '絶対防壁！モノ消しゴム！', evo: '超絶対防壁！モノ消しゴム！', cost: 3500, hp: 5e8, atk: 6, range: 60, speed: 42, interval: 1.2, windup: 0.3, kb: 0, cd: 90, drawer: 7, note: 'けたちがいの体力で、すべてのよごれをせき止める伝説の壁。一歩も後ずさりしない。攻撃は「けしごむ番」と同じ。' },
-  { id: 'randcut', name: '特攻！ランドセルカッター！', evo: '大特攻！ランドセルカッター！', cost: 2400, hp: 1750, atk: 3000, range: 150, speed: 150, interval: 2, windup: 0.3, kb: 2, cd: 60, drawer: 7, area: true, lastCut: 5, fx: 'cutter', shout: 'ランドセルカッター', note: '背中のランドセルから、光る刃を広げて飛びこむ伝説の文具。はじめの体力は黄金えんぴつ王と同じ。進化を重ねて、第十形態まで強くなる。' },
+  { id: 'randcut', name: '特攻！ランドセルカッター！', evo: '大特攻！ランドセルカッター！', cost: 2400, hp: 1750, atk: 3000, range: 150, speed: 150, interval: 2, windup: 0.3, kb: 2, cd: 60, drawer: 7, area: true, lastCut: 5, fx: 'cutter', stretch: { reach: 420, every: 3, rate: 0.6 }, shout: 'ランドセルカッター', note: '背中のランドセルから、光る刃を広げて飛びこむ伝説の文具。進みながら、カッターの刃をぐーんとのばして、遠くの敵もまとめて切る。はじめの体力は黄金えんぴつ王と同じ。進化を重ねて、第十形態まで強くなる。' },
 
   /* イベントのごほうびキャラ（ガチャからは出ない） */
   { id: 'sakura', name: 'さくらスタンプ姫', evo: 'さくらスタンプ女王', cost: 420, hp: 775, atk: 100, range: 180, speed: 50, interval: 1.9, windup: 0.4, kb: 2, cd: 12, event: true, area: true, heal: 0.05, note: '花びらで敵を包み、味方をいやす。' },
@@ -256,14 +259,14 @@ const THIRD = {
   rocket: ['月面着陸ロケット', { stop: 1.2, revive: true }],
   kaleid: ['万華鏡の星天女王', { crit: 0.55, strong: ['wet'] }],
   keysnake: ['キーボード龍神', { crit: 0.25, reach: 30 }],
-  yotobari: ['永遠の夜 ヨトバリ・極', { stop: 1, reach: 40 }],
+  yotobari: ['永遠の夜 ヨトバリ・極', { slow: 4, reach: 40 }],   // 敵を止めない（おそくするだけ）
   yukishiro: ['絶対零度 ユキシロ・極', { crit: 0.5, slow: 2 }],
   hoshiochi: ['銀河の核 ホシオチ・極', { stop: 1, bossKill: 2 }],
   tablet: ['神デジタル！タブレット', { reach: 60, stop: 0.6 }],
   randcut: ['伝説神！ランドセルカッター！', { crit: 0.3, reach: 40, lastCut: 4 }],   // 第四形態から先は、下の MORE_FORMS
   nijitape: ['白黒神！巻け！みんなで力をあわせて！', { crit: 0.3, reach: 40, lastCut: 4 }],
   santafude: ['聖夜神！サンタふでばこ！', { stop: 2.5, heal: 0.3, coin: 4, lastCut: 3, reach: 60 }],
-  sumiryu: ['天翔ける墨龍神 スミリュウ', { crit: 0.5, stop: 2, reach: 80, cd: 6 }],   // 攻撃は、下の THIRD_ATK。cd はもう一度呼べるまでの秒数
+  sumiryu: ['天翔ける墨龍神 スミリュウ', { crit: 0.5, stop: 2, reach: 80, cd: 6 }],   // 攻撃は、下の THIRD_ATK。cd はもう一度呼べるまでの秒数。敵を止めるのは、この神の姿だけ
   monokeshi: ['神域絶対防壁！モノ消しゴム！', {}],        // 体力は、下の THIRD_HP
   sakura: ['千年ざくらのスタンプ姫神', { heal: 0.09, slow: 1.5 }],
   kabuto: ['無敵のおりがみ兜', { push: 0.4, guard: ['rubber'] }],
@@ -831,6 +834,12 @@ for (const id in THIRD_ATK) {
   u.third.atk = THIRD_ATK[id] / top; u.third.bigHp = true;
   u.third.gains.unshift(`攻撃が${bigNum(THIRD_ATK[id])}になる`, `体力が${RULES.thirdBonus}倍`);
 }
+/* 手下：文具が戦場で呼ぶ仲間（summon）。ガチャにも、ずかんにも、編成にも出ない。
+   体力と攻撃は、呼んだ文具の今の値から決まる（summon.hp・summon.atk の倍率） */
+const MINIONS = {
+  miniryu: { id: 'miniryu', name: 'ちび墨龍', cost: 0, hp: 1, atk: 1, range: 150, speed: 80, interval: 1.4, windup: 0.3, kb: 1, area: true, fx: 'flame', minion: true, strong: ALL, guard: [], note: 'スミリュウが呼ぶ、ちっちゃい竜の手下。紫のほのおをはく。' }
+};
+
 /* 姿の番号：0=はじめの姿 1=第二形態 2=第三形態 3=第四形態 … 9=第十形態 */
 const maxForm = u => u.forms ? u.forms.length - 1 : 2;
 const formDef = (u, f) => f < 2 ? u : u.forms ? u.forms[f] : u.third;
@@ -847,4 +856,4 @@ function bigNum(n) {
   return text;
 }
 
-if (typeof module !== 'undefined') module.exports = { addGuests, GUEST_POW, ALL, makeThird, THIRD, THIRD_COST, thirdCost, GACHAS, GACHA_EVENTS, gachaEventOn, pickTypeOn, gachaRates, SPECIAL, SPECIAL_TEXT, EVENTS, EVENT_LEVELS, eventStage, TYPES, matches, UNITS, ENEMIES, CHAPTERS, STAGES, RULES, RANK, UPGRADES, upgradeCost, ITEMS, FOE_MODES, powerOf, levelCost, MORE_FORMS, FORM_STICKERS, maxForm, formDef, formName, formLabel, formCost, bigNum, THIRD_HP, THIRD_ATK };
+if (typeof module !== 'undefined') module.exports = { addGuests, GUEST_POW, ALL, makeThird, THIRD, THIRD_COST, thirdCost, GACHAS, GACHA_EVENTS, gachaEventOn, pickTypeOn, gachaRates, SPECIAL, SPECIAL_TEXT, EVENTS, EVENT_LEVELS, eventStage, TYPES, matches, UNITS, ENEMIES, CHAPTERS, STAGES, RULES, RANK, UPGRADES, upgradeCost, ITEMS, FOE_MODES, powerOf, levelCost, MORE_FORMS, FORM_STICKERS, maxForm, formDef, formName, formLabel, formCost, bigNum, THIRD_HP, THIRD_ATK, MINIONS };

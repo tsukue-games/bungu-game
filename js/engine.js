@@ -57,7 +57,7 @@ class Battle {
   /* ---------- プレイヤーの操作 ---------- */
   canSummon(def) {
     return !this.result && !this.looking() && this.idea >= def.cost && !(this.cooldown[def.id] > 0) &&
-      this.fighters.filter(f => f.side === 1).length < RULES.maxUnits;
+      this.fighters.filter(f => f.side === 1 && !f.def.minion).length < RULES.maxUnits;   // 手下（minion）は数に入れない
   }
   summon(def) {
     if (!this.canSummon(def)) return false;
@@ -331,6 +331,8 @@ class Battle {
     f.age += dt;
     f.rest = Math.max(0, f.rest - dt * haste);
     f.slow = Math.max(0, f.slow - dt);
+    if (f.def.stretch) this.stretchCut(f, dt);
+    if (f.def.summon) this.callMinion(f, dt);
 
     if (f.state === 'windup') {
       f.t -= dt * haste;
@@ -417,7 +419,40 @@ class Battle {
     }
     if (d.heal) for (const o of this.fighters) if (o.side === f.side && Math.abs(o.x - f.x) <= d.range) this.heal(o, d.heal);
     const at = hit.length ? hit[0].x : f.x + f.side * d.range;
-    this.events.push({ type: 'hit', x: at, from: f.x, side: f.side, id: d.id, big: d.atk >= 80, crit, bonus, guard });
+    const ev = { type: 'hit', x: at, from: f.x, side: f.side, id: d.id, big: d.atk >= 80, crit, bonus, guard };
+    if (d.fx === 'magic' || d.fx === 'ryu') ev.xs = hit.slice(0, 16).map(o => Math.round(o.x));   // 魔法陣やほのおを出す場所（当たった敵ひとりずつ）
+    this.events.push(ev);
+  }
+
+  /* カッターの刃をのばす（def.stretch）。歩いている間も、every 秒ごとに reach までの敵全員を切る。砦には当たらない。
+     近く（ふつうの攻撃が届く所）にしか敵がいないときは、のばさない */
+  stretchCut(f, dt) {
+    const d = f.def, S = d.stretch;
+    if ((f.cut = (f.cut || 0) - dt) > 0) return;
+    const hit = this.fighters.filter(o => o.side !== f.side && o.hp > 0 && (o.x - f.x) * f.side >= -30 && (o.x - f.x) * f.side <= S.reach);
+    if (!hit.some(o => (o.x - f.x) * f.side > d.range)) { f.cut = 0.25; return; }
+    f.cut = S.every;
+    const power = f.atk * S.rate * (f.side === 1 && this.buff.power > 0 ? 1.5 : 1) * (f.weak > 0 ? 0.5 : 1);
+    let far = f.x;
+    for (const o of hit) {
+      const good = matches(d.strong, o.def.type), safe = matches(o.def.guard, d.type);
+      this.damage(o, power * (good ? RULES.typeBonus : 1) * (safe ? RULES.guardRate : 1) * (o.crack > 0 ? 1.5 : 1));
+      if ((o.x - far) * f.side > 0) far = o.x;
+    }
+    this.events.push({ type: 'stretch', from: f.x, x: far, side: f.side, id: d.id, n: hit.length });
+  }
+
+  /* 手下を呼ぶ（def.summon）。every 秒ごとに1体。同じ文具が呼んだ手下は、同時に max 体まで */
+  callMinion(f, dt) {
+    const S = f.def.summon, M = typeof MINIONS !== 'undefined' && MINIONS[S.id];
+    if (!M) return;
+    f.call = (f.call == null ? S.every : f.call) - dt;
+    if (f.call > 0) return;
+    f.call = S.every;
+    if (this.fighters.filter(o => o.owner === f.id && o.hp > 0).length >= S.max) return;
+    this.addFighter({ ...M, hp: f.maxHp * S.hp, atk: f.atk * S.atk }, f.side, f.x + f.side * 12, 1);
+    this.fighters[this.fighters.length - 1].owner = f.id;
+    this.events.push({ type: 'minion', x: f.x, side: f.side, id: M.id });
   }
 
   /* 専用効果。決まった属性の敵に当てたときだけ呼ばれる */

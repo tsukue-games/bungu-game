@@ -23,6 +23,12 @@ function line(g, pts, color, w) {
   pts.forEach((p, i) => i ? g.lineTo(p[0], p[1]) : g.moveTo(p[0], p[1]));
   g.strokeStyle = color; g.lineWidth = w; g.lineCap = g.lineJoin = 'round'; g.stroke();
 }
+/* 2つの姿のあいだ。f が 0 なら a、1 なら b、0.5 ならちょうど真ん中（浮いているキャラを、なめらかに動かすため） */
+const mix = (f, a, b) => a + (b - a) * f;
+/* もともと浮いているキャラと、戦場で地面から上げる高さ。ゆっくり上下にただよい、2コマの切りかえではなく、少しずつ形が変わる。
+   神（雷神・大神・さばきの神）は入れない */
+const FLOAT = { yotobari: 16, sumiryu: 14, miniryu: 34, drone: 8, feather: 16, seraph: 14, receipt: 16, nemuke: 14, virus: 16, datakumo: 12, plane: 18 };
+const FLOAT_STEPS = 6;                                // 形の変わり方の細かさ（コマの数）
 function legs(g, f, y, spread) {
   const a = f ? 5 : -5;
   line(g, [[-spread, y], [-spread - a, 0], [-spread - a + 6, 0]], INK, 4);
@@ -81,6 +87,23 @@ function drawGod(g, f, look, xmas) {
     if (!rebel) { const cane = (c, w) => { g.strokeStyle = c; g.lineWidth = w; g.lineCap = 'round'; g.beginPath(); g.moveTo(-84, -74 - a); g.lineTo(-84, -132 - a); g.arc(-94, -132 - a, 10, 0, Math.PI, true); g.stroke(); }; cane('#fffdf6', 9); g.setLineDash([7, 10]); cane('#d8263a', 8); g.setLineDash([]); }
     for (const [x, y] of [[-104, -60], [104, -66], [-70, -150], [98, -36]]) { for (let k = 0; k < 3; k++) { const t = k * 1.047; line(g, [[x - Math.cos(t) * 6, y - Math.sin(t) * 6 + a], [x + Math.cos(t) * 6, y + Math.sin(t) * 6 + a]], '#eaf6ff', 2.5); } }
   } else for (const [x, y, t] of [[-94, -134, 0.4], [-80, -156, -0.5], [-100, -62, 0.9], [100, -60, -0.3]]) { if (rebel && y < -100) continue; g.save(); g.translate(x, y + a); g.rotate(t); box(g, -7, -4, 14, 8, 1, x === -80 ? '#ffd27a' : x === 100 ? '#9fd0ff' : '#ffb3a8'); g.restore(); }
+  g.restore();
+}
+
+/* ヨトバリの三日月の杖。手もと（YOTO_HAND）を中心に turn だけ回す。glow（0〜1）で先が紫に光る。
+   戦場では絵から杖をはずし（bare）、毎回ここで描いて、ふったり上げたりする。edge は白いふち（シールの見た目） */
+const YOTO_HAND = [38, -42];
+function yotoWand(g, turn, glow, edge) {
+  g.save(); g.rotate(turn);
+  const moon = (r, cut, c) => { g.save(); g.beginPath(); g.rect(-200, -300, 400, 400); g.moveTo(28 + cut, -48); g.arc(28, -48, cut, 0, Math.PI * 2); g.clip('evenodd'); dot(g, 20, -42, r, c); g.restore(); };   // 三日月（丸から、少しずらした丸をくりぬく）
+  if (glow > 0) {                                     // 杖の先の、紫の光と小さな魔法陣
+    g.globalAlpha = 0.35 * glow; dot(g, 20, -42, 30 + glow * 8, '#a08bff'); g.globalAlpha = 0.9 * glow;
+    g.strokeStyle = '#d6c8ff'; g.lineWidth = 2.5; g.beginPath(); g.arc(20, -42, 26, 0, Math.PI * 2); g.stroke();
+    for (let i = 0; i < 5; i++) { const t = i / 5 * 6.283 - 1.571 + glow * 2; line(g, [[20 + Math.cos(t) * 26, -42 + Math.sin(t) * 26], [20 + Math.cos(t + 2.513) * 26, -42 + Math.sin(t + 2.513) * 26]], '#c9b8ff', 2); }
+    g.globalAlpha = 1;
+  }
+  if (edge) { line(g, [[0, 0], [16, -24]], '#fffdf6', 12); moon(20.5, 10.5, '#fffdf6'); }
+  line(g, [[0, 0], [16, -24]], '#d9a93a', 5); moon(17, 14, glow > 0.5 ? '#fff6c9' : '#ffe9a0');
   g.restore();
 }
 
@@ -498,8 +521,8 @@ const DRAW = {
   },
 
   /* ---------- 限定 ---------- */
-  yotobari(g, f) {                                     // 夜空をまとった墨つぼ
-    const a = f ? 4 : -4;
+  yotobari(g, f) {                                     // 夜空をまとった墨つぼ。三日月の杖は、戦場では別に描いて動かす（yotoWand）
+    const a = mix(f, -4, 4);
     g.fillStyle = '#1a1533'; g.beginPath(); g.moveTo(-16, -84); g.bezierCurveTo(-60, -78, -70, -30, -58 + a, 0); g.lineTo(-40, -10); g.lineTo(-24 + a, 2); g.lineTo(-4, -8); g.lineTo(18 + a, 2); g.lineTo(36, -10); g.lineTo(54 + a, 0); g.bezierCurveTo(64, -30, 56, -78, 16, -84); g.fill();
     g.fillStyle = '#3d2f7a'; g.beginPath(); g.moveTo(-14, -80); g.bezierCurveTo(-46, -66, -50, -34, -44, -14); g.lineTo(-26, -20); g.lineTo(-18, -70); g.fill();
     for (const [x, y, r] of [[-50, -30, 2.4], [-42, -52, 3], [-34, -24, 2], [46, -34, 2.6], [40, -56, 2], [34, -20, 3]]) dot(g, x, y, r, '#ffe9a0');
@@ -508,7 +531,7 @@ const DRAW = {
     g.fillStyle = '#8f78f0'; g.beginPath(); g.moveTo(-5, -84); g.bezierCurveTo(-12, -102, 8, -106, 2, -120 + a); g.bezierCurveTo(16, -108, 2, -98, 7, -84); g.fill();
     for (const x of [-9, 13]) { g.beginPath(); g.ellipse(x, -50, 7, 8.5, 0, 0, 7); g.fillStyle = '#ffd84d'; g.fill(); g.beginPath(); g.ellipse(x + 1, -50, 2.4, 7.5, 0, 0, 7); g.fillStyle = '#14111f'; g.fill(); }
     line(g, [[-19, -63], [-4, -57]], '#14111f', 4); line(g, [[23, -63], [8, -57]], '#14111f', 4); line(g, [[-4, -33], [2, -36], [10, -33]], '#ffd84d', 3);
-    dot(g, 58, -84 + a, 17, '#ffe9a0'); dot(g, 66, -90 + a, 14, '#2b2640'); line(g, [[38, -42], [54, -66 + a]], '#d9a93a', 5);
+    if (!g.bare) { g.save(); g.translate(YOTO_HAND[0], YOTO_HAND[1]); yotoWand(g, a * 0.012, 0); g.restore(); }
   },
   yukishiro(g, f) {                                    // 雪の結晶をまとった白い彫刻刀
     const a = f ? 4 : -4;
@@ -530,7 +553,7 @@ const DRAW = {
 
   /* ---------- 秘伝 ---------- */
   sumiryu(g, f) {                                      // 開いた巻物から立ちのぼる、墨の龍
-    const a = f ? 3 : -3, path = () => { g.beginPath(); g.moveTo(-4, -16); g.bezierCurveTo(-112, -22, -96, -104 + a, -22, -86); g.bezierCurveTo(40, -70, 84, -86 - a, 34, -132); }, body = (w, c) => { path(); g.lineWidth = w; g.strokeStyle = c; g.stroke(); };
+    const a = mix(f, -3, 3), path = () => { g.beginPath(); g.moveTo(-4, -16); g.bezierCurveTo(-112, -22, -96, -104 + a, -22, -86); g.bezierCurveTo(40, -70, 84, -86 - a, 34, -132); }, body = (w, c) => { path(); g.lineWidth = w; g.strokeStyle = c; g.stroke(); };
     g.lineCap = g.lineJoin = 'round';
     for (const [x, y, r] of [[-66, -100, 13], [-84, -74, 11], [60, -62, 12], [-40, -110, 9], [74, -84, 9]]) dot(g, x, y + a, r, '#6d4fc4');   // 墨のけむり
     for (const [x, y, dx, dy] of [[-86, -56, -24, -10], [-60, -96, -14, -20], [-10, -90, 4, -24], [40, -78, 20, 16]]) poly(g, [[x - dy * 0.3, y + dx * 0.3], [x + dx, y + dy + a], [x + dy * 0.3, y - dx * 0.3]], '#f4c542');
@@ -545,6 +568,19 @@ const DRAW = {
     line(g, [[90, -124], [104, -136 + a], [100, -156 + a]], '#f4c542', 3); line(g, [[86, -118], [106, -110 - a], [106, -92 - a]], '#f4c542', 3);
     box(g, -66, -22, 132, 20, 3, '#f7ebd0'); box(g, -66, -8, 132, 6, 2, '#e2cfa4'); for (let x = -46; x < 50; x += 16) line(g, [[x, -18], [x + 7, -12]], '#4a3f66', 2.5);
     for (const x of [-78, 62]) { box(g, x + 3, -36, 10, 40, 3, '#f4c542'); box(g, x, -29, 16, 28, 5, '#a8322c'); box(g, x, -29, 5, 28, 3, '#cf4a40'); }
+  },
+
+  miniryu(g, f) {                                      // スミリュウが10秒ごとに呼ぶ、ちっちゃい墨の竜の手下。空をただよう
+    const a = mix(f, -3, 3);
+    g.lineCap = g.lineJoin = 'round';
+    for (const k of [0, 1]) poly(g, [[-4 + k * 8, -30], [-22 + k * 10, -56 - a * 1.6], [-10 + k * 10, -48 - a], [-2 + k * 10, -58 - a * 1.6], [4 + k * 8, -32]], k ? '#8f6bf0' : '#6d4fc4');   // 小さなつばさ
+    const path = () => { g.beginPath(); g.moveTo(-36, -12 + a); g.bezierCurveTo(-24, 0 - a, -10, -32 + a, 6, -26); g.bezierCurveTo(16, -22, 20, -36, 14, -42); };
+    for (const [w, c] of [[15, '#1d1a30'], [6, '#5a3fb0']]) { path(); g.lineWidth = w; g.strokeStyle = c; g.stroke(); }
+    for (const k of [-6, 0, 6]) line(g, [[-38, -12 + a], [-46, -12 + a + k]], '#f4c542', 2.5);   // しっぽの先の金の毛
+    poly(g, [[4, -40], [16, -52], [32, -48], [42, -38], [32, -31], [10, -32]], '#1d1a30');   // 頭
+    poly(g, [[14, -50], [10, -64], [21, -52]], '#f4c542'); poly(g, [[23, -50], [26, -63], [30, -48]], '#e0a92c');   // つの
+    dot(g, 25, -42, 3.4, '#ffdc3d'); dot(g, 26, -42, 1.5, '#d8263a'); poly(g, [[34, -34], [39, -35], [36, -30]], '#fffdf6');
+    g.globalAlpha = 0.85; dot(g, 46, -36 - a * 0.5, 3.5, '#c9a8ff'); dot(g, 52, -39 + a * 0.5, 2.5, '#e6d8ff'); g.globalAlpha = 1;   // 口からもれる紫の火の粉
   },
 
   /* ---------- 伝説レア ---------- */
@@ -718,7 +754,7 @@ const DRAW = {
     g.restore(); line(g, [[-36, -60], [-54, -70 + a]], '#ff4a6a', 4); poly(g, [[-60, -78 + a], [-48, -74 + a], [-56, -64 + a]], '#ffe14a');
   },
   virus(g, f) {                                        // とげの先に玉のついた、べたべたの雲
-    const a = f ? 0.15 : 0;
+    const a = mix(f, 0, 0.15);
     for (let i = 0; i < 10; i++) { const t = i / 10 * 6.283 + a; line(g, [[Math.cos(t) * 24, -40 + Math.sin(t) * 24], [Math.cos(t) * 40, -40 + Math.sin(t) * 40]], '#7a3fc4', 5); dot(g, Math.cos(t) * 41, -40 + Math.sin(t) * 41, 6, i % 2 ? '#4cc95f' : '#b06aff'); }
     dot(g, 0, -40, 30, '#7a3fc4'); dot(g, -6, -46, 22, '#9a5ae0'); for (const [x, y] of [[-14, -14], [8, -12], [18, -20]]) dot(g, x, y, 5, '#7a3fc4');
     face(g, -6, -42, 9, 'angry', -1); dot(g, 10, -26, 4, '#4cc95f');
@@ -734,7 +770,7 @@ const DRAW = {
     for (const x of [-6, 18]) line(g, [[x, -8], [x + a, 0]], '#2c2a3a', 6);
   },
   drone(g, f) {                                        // 4つのプロペラで空にうかぶ、目玉のカメラ
-    const a = f ? 1 : -1, y = -66 + a * 3;
+    const a = mix(f, -1, 1), y = -66 + a * 3;
     for (const x of [-34, 34]) { line(g, [[x * 0.5, y], [x, y - 10]], '#5a6a8a', 5); g.beginPath(); g.ellipse(x, y - 14, 22, 4 + a * 1.5, 0, 0, 7); g.fillStyle = 'rgba(200,220,240,.75)'; g.fill(); dot(g, x, y - 12, 4, '#2c2a3a'); }
     box(g, -26, y - 10, 52, 22, 9, '#3a4a6a'); box(g, -26, y - 10, 52, 8, 6, '#5a6a8a'); dot(g, -10, y + 14, 13, '#1a1f3a'); dot(g, -10, y + 14, 8, '#ff4a4a'); dot(g, -13, y + 11, 3, '#ffffff');
     line(g, [[-20, y + 8], [-28, y + 2]], INK, 3); line(g, [[18, y + 12], [22, y + 26]], '#5a6a8a', 3); line(g, [[-4, y + 12], [-2, y + 26]], '#5a6a8a', 3); dot(g, 20, y - 2, 3, '#4cc95f');
@@ -759,7 +795,7 @@ const DRAW = {
     for (const d of [-1, 1]) { line(g, [[d * 58, -64], [d * 82, -54 - a * d], [d * 92, -74 - a * d]], '#3a3f5a', 12); dot(g, d * 92, -76 - a * d, 9, '#596182'); }
   },
   datakumo(g, f) {                                     // なんでも雲にしまいこむ大王。おなかに上向きのやじるし
-    const a = f ? 4 : -4;
+    const a = mix(f, -4, 4);
     for (const [x, y, w, h, c] of [[-96, -140, 30, 36, '#ffe14a'], [-110, -80, 28, 34, '#5f8cff'], [96, -130, 32, 26, '#4cc95f']]) { box(g, x, y + a, w, h, 3, '#ffffff'); box(g, x + 4, y + 4 + a, w - 8, h * 0.45, 2, c); }   // うかぶファイル
     for (const [x, y, r, c] of [[-56, -36, 34, '#9fb4d9'], [56, -36, 34, '#9fb4d9'], [0, -30, 40, '#9fb4d9'], [-40, -72, 42, '#c9d8ef'], [42, -72, 42, '#c9d8ef'], [0, -96, 50, '#e3ecf9'], [-30, -116, 28, '#f4f8ff'], [30, -118, 26, '#f4f8ff']]) dot(g, x, y, r, c);
     poly(g, [[0, -66], [22, -42], [10, -42], [10, -16], [-10, -16], [-10, -42], [-22, -42]], '#5f8cff');
@@ -914,9 +950,9 @@ const DRAW = {
 
   /* ---------- 神への反逆編と、聖夜の敵 ---------- */
   feather(g, f) {                                      // てんしの羽と輪をつけた、ほこり
-    const a = f ? 8 : -4;
+    const a = mix(f, -4, 8);
     for (const d of [-1, 1]) for (let i = 0; i < 2; i++) { g.beginPath(); g.ellipse(d * (27 + i * 3), -44 + i * 12 + a * (i ? 0.3 : 1), 19 - i * 5, 8, d * (-0.6 + i * 0.5), 0, 7); g.fillStyle = i ? '#dfe6fb' : '#fffefb'; g.fill(); line(g, [[d * 18, -42 + i * 10], [d * (36 + i), -50 + i * 18 + a * (i ? 0.3 : 1)]], '#b9c4e6', 2); }
-    for (let i = 0; i < 10; i++) { const t = i / 10 * 6.283 + (f ? 0.2 : 0); dot(g, Math.cos(t) * 16, -34 + Math.sin(t) * 14, 8, i % 2 ? '#b7b2c8' : '#cfcbe0'); }
+    for (let i = 0; i < 10; i++) { const t = i / 10 * 6.283 + mix(f, 0, 0.2); dot(g, Math.cos(t) * 16, -34 + Math.sin(t) * 14, 8, i % 2 ? '#b7b2c8' : '#cfcbe0'); }
     dot(g, 0, -34, 17, '#cfcbe0'); face(g, -5, -36, 7, 'angry', 0);
     g.strokeStyle = '#f4c542'; g.lineWidth = 5; g.beginPath(); g.ellipse(0, -66, 16, 5, 0, 0, 7); g.stroke();
   },
@@ -1024,7 +1060,7 @@ const DRAW = {
     face(g, -7, -32, 10, 'angry', 0);
   },
   receipt(g, f) {
-    const a = f ? 7 : -7;
+    const a = mix(f, -7, 7);
     g.fillStyle = '#fffdf6'; g.beginPath(); g.moveTo(-20, -100); g.lineTo(22, -100);
     g.bezierCurveTo(30 + a, -70, 12 - a, -40, 26, -6); g.lineTo(18, -12); g.lineTo(10, -4); g.lineTo(2, -12); g.lineTo(-6, -4); g.lineTo(-16, -10);
     g.bezierCurveTo(-30 - a, -40, -12 + a, -70, -20, -100); g.fill();
@@ -1050,13 +1086,12 @@ const DRAW = {
     g.globalAlpha = 0.5; dot(g, 12, -38 - a, 7, '#d6fff0'); g.globalAlpha = 1;
     face(g, -10, -26, 11, 'angry', 0);
   },
-  plane(g, f) {
-    const a = f ? -8 : 0;
+  plane(g, f) {                                        // 影は戦場で地面に描くので、絵には付けない（浮かせても影がいっしょに浮かないように）
+    const a = mix(f, 0, -8);
     poly(g, [[-46, -48 + a], [40, -80 + a], [22, -44 + a]], '#fffdf6');
     poly(g, [[-46, -48 + a], [22, -44 + a], [34, -24 + a]], '#d3ccb9');
     poly(g, [[-46, -48 + a], [22, -44 + a], [8, -30 + a]], '#b3aa92');
     face(g, 4, -56 + a, 8, 'angry', 0);
-    g.globalAlpha = 0.25; g.beginPath(); g.ellipse(0, -2, 22, 3, 0, 0, 7); g.fillStyle = INK; g.fill(); g.globalAlpha = 1;
   },
   battery(g, f) {
     const a = f ? 3 : 0;
@@ -1184,7 +1219,7 @@ const DRAW = {
     line(g, [[-30, -62], [-40, -84 + a], [-26, -78], [-18, -92 - a], [-10, -74]], '#f4b52e', 6); line(g, [[-34, -34], [-54, -46 + a]], '#e2533f', 6); line(g, [[34, -34], [50, -24 - a]], '#2f9c6a', 6);
   },
   nemuke(g, f) {
-    const a = f ? 5 : -4;
+    const a = mix(f, -4, 5);
     g.fillStyle = '#c9bdf2'; g.beginPath(); g.moveTo(-32, -8); g.bezierCurveTo(-40, -90, 40, -90, 34, -12); g.quadraticCurveTo(26, -2 + a, 18, -12); g.quadraticCurveTo(8, 0 - a, 0, -12); g.quadraticCurveTo(-10, 0 + a, -18, -12); g.quadraticCurveTo(-26, -2, -32, -8); g.fill();
     line(g, [[-20, -46], [-13, -42], [-6, -46]], INK, 3); line(g, [[6, -46], [13, -42], [20, -46]], INK, 3); g.beginPath(); g.ellipse(0, -30, 6, 8, 0, 0, 7); g.fillStyle = '#5b4a8c'; g.fill(); g.globalAlpha = 0.6; dot(g, 12, -28, 8, '#eaf7ff'); g.globalAlpha = 1;
     poly(g, [[-30, -62], [26, -70], [46, -96 + a]], '#5b6fc4'); line(g, [[-30, -60], [26, -68]], '#fffdf6', 8); dot(g, 47, -97 + a, 7, '#f4c542');
@@ -1296,7 +1331,7 @@ const DRAW = {
     poly(g, [[-28, -46], [28, -46], [20, -28], [10, -38], [0, -26], [-10, -38], [-20, -28]], '#ff7a2e');
   },
   seraph(g, f) {
-    const a = f ? 8 : -4;
+    const a = mix(f, -4, 8);
     for (const d of [-1, 1]) for (let i = 0; i < 3; i++) { g.beginPath(); g.ellipse(d * (54 + i * 6), -96 + i * 22 + a * (i === 0 ? 1 : 0.4), 34 - i * 5, 12, d * (-0.5 + i * 0.35), 0, 7); g.fillStyle = i % 2 ? '#e4eafb' : '#fffefb'; g.fill(); }
     g.fillStyle = '#b9c7dc'; g.beginPath(); g.moveTo(-34, -124); g.quadraticCurveTo(0, -140, 34, -124); g.lineTo(44, -14); g.quadraticCurveTo(30, -26, 20, -8); g.quadraticCurveTo(8, -22, -4, -6); g.quadraticCurveTo(-18, -22, -28, -8); g.lineTo(-44, -18); g.fill();
     for (const x of [-22, 0, 22]) line(g, [[x, -60], [x * 1.2, -24]], '#8fa2bf', 3); for (const [x, y, r] of [[-26, -44, 7], [24, -50, 9], [6, -30, 6]]) dot(g, x, y, r, '#7a6a9c'); line(g, [[-36, -114], [36, -114]], '#6d9fd6', 4);
@@ -1459,11 +1494,14 @@ function drawFormBack(g, evo) {
 const SPRITE = { size: 220, ox: 110, oy: 190, scale: 2 };
 const MONO = new Set(['nijitape', 'tapebit', 'tapeball', 'gumking']);   // 色をつけないキャラ（プレイヤーの絵のテープ台と、色がない世界だけの敵）。ほかの敵も、色がない世界では mono で白黒にする
 const spriteCache = new Map(), SPRITE_MAX = 180;      // 古いものから捨てて、メモリを使いすぎないようにする
-const spriteKey = (name, f, evo, mono) => name + (f ? 1 : 0) + 'e' + (Number(evo) || 0) + (mono && !MONO.has(name) ? 'm' : '');
+/* f：足の動き。ふつうは 0 か 1。浮いているキャラ（FLOAT）は 0〜1 のあいだの数も使い、FLOAT_STEPS 段にそろえて保存する。
+   bare：戦場で別に動かす部品（ヨトバリの杖）を、絵からはずす */
+const frameOf = (name, f) => FLOAT[name] ? Math.round(Math.max(0, Math.min(1, Number(f) || 0)) * FLOAT_STEPS) / FLOAT_STEPS : f ? 1 : 0;
+const spriteKey = (name, f, evo, mono, bare) => name + frameOf(name, f) + 'e' + (Number(evo) || 0) + (mono && !MONO.has(name) ? 'm' : '') + (bare ? 'b' : '');
 let sketch = null;                                    // 下書き用の画用紙（1枚を使い回す）
-function sprite(name, f, evo, mono) {
+function sprite(name, f, evo, mono, bare) {
   evo = Number(evo) || 0;
-  const key = spriteKey(name, f, evo, mono), old = spriteCache.get(key), third = evo >= 2 && EVO[name], color = third && formColor(name, evo);
+  const key = spriteKey(name, f, evo, mono, bare), old = spriteCache.get(key), third = evo >= 2 && EVO[name], color = third && formColor(name, evo);
   if (old) { spriteCache.delete(key); spriteCache.set(key, old); return old; }   // 使ったものを、いちばん新しい所へ
   const k = SPRITE.scale, px = SPRITE.size * k;
   const make = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
@@ -1473,7 +1511,7 @@ function sprite(name, f, evo, mono) {
   g.setTransform(k, 0, 0, k, SPRITE.ox * k, SPRITE.oy * k);
   if (evo > 2) drawFormBack(g, evo);
   if (third) drawThirdBack(g, third, color);
-  DRAW[name](g, f ? 1 : 0);
+  g.bare = !!bare; DRAW[name](g, frameOf(name, f)); g.bare = false;
   if (third) drawThirdFront(g, third); else if (evo && EVO[name]) drawEvo(g, EVO[name]);
 
   // 絵が描かれている範囲をさがす

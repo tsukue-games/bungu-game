@@ -41,7 +41,7 @@ class Seat {
   earn(n) { this.idea = Math.min(this.ideaMax(), this.idea + n); }
   canSummon(def) {
     return !this.war.result && this.ids.includes(def.id) && this.idea >= duelCost(def) && !(this.cooldown[def.id] > 0) &&
-      this.war.fighters.filter(f => f.side === this.side).length < RULES.maxUnits;
+      this.war.fighters.filter(f => f.side === this.side && !f.def.minion).length < RULES.maxUnits;   // 手下は数に入れない
   }
   summon(def) {
     if (!def || !this.canSummon(def)) return false;
@@ -125,7 +125,7 @@ function packWar(war, events, no) {
     f: war.fighters.map(f => [f.id, f.def.id, -f.side, flip(f.x), Math.round(Math.max(0, f.hp / f.maxHp) * 1000) / 1000, STATES.indexOf(f.state), r(f.t), r(f.rest), r(f.slow), r(f.stop), f.evo]),
     me: { idea: Math.floor(me.idea), noteLv: me.noteLv, cooldown: Object.fromEntries(Object.entries(me.cooldown).filter(e => e[1] > 0).map(([k, v]) => [k, r(v)])), lamp: flip(me.lamp.x), weight: w(me) },
     you: { lamp: flip(you.lamp.x), weight: w(you) },
-    ev: events.map(e => ({ ...e, type: OPPOSITE[e.type] || e.type, ...('x' in e ? { x: flip(e.x) } : {}), ...('from' in e ? { from: flip(e.from) } : {}), ...('side' in e ? { side: -e.side } : {}) }))
+    ev: events.map(e => ({ ...e, type: OPPOSITE[e.type] || e.type, ...('x' in e ? { x: flip(e.x) } : {}), ...('from' in e ? { from: flip(e.from) } : {}), ...(Array.isArray(e.xs) ? { xs: e.xs.map(flip) } : {}), ...('side' in e ? { side: -e.side } : {}) }))
   };
 }
 
@@ -152,7 +152,7 @@ class RemoteWar {
     [this.playerHp, this.enemyHp] = p.hp;
     const old = new Map(this.fighters.map(f => [f.id, f]));
     this.fighters = p.f.map(([id, name, side, x, hp, st, t, rest, slow, stop, evo]) => {
-      const u = UNITS.find(v => v.id === name), f = old.get(id) || { id, def: u && formDef(u, Math.min(evo, maxForm(u))), side, x, age: 0, maxHp: 1, weak: 0, crack: 0, evo };
+      const u = UNITS.find(v => v.id === name), f = old.get(id) || { id, def: u ? formDef(u, Math.min(evo, maxForm(u))) : MINIONS[name], side, x, age: 0, maxHp: 1, weak: 0, crack: 0, evo };
       return Object.assign(f, { goal: x, hp, state: STATES[st], t, rest, slow, stop });
     }).filter(f => f.def);
     const me = this.seats[1], you = this.seats[-1];

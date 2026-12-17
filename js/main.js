@@ -390,6 +390,8 @@ function abilityText(u) {
   if (u.revive) a.push('一度だけ復活');
   if (u.bossKill) a.push(`ボスに${u.bossKill}倍`);
   if (u.lastCut) a.push(`最後のボスを${u.lastCut}発で倒す`);
+  if (u.stretch) a.push('刃をのばして遠くも切る');
+  if (u.summon) a.push(`${u.summon.every}秒ごとに竜の手下を呼ぶ`);
   return a.join('・');
 }
 function toggleTeam(id) {
@@ -1074,8 +1076,9 @@ function put(name, frame, x, y, o) {
   g.translate(x, y);
   if (o.rot) g.rotate(o.rot);
   if (o.s) g.scale(o.flip ? -o.s : o.s, o.s);
-  const p = sprite(name, frame, o.evo, o.mono);
+  const p = sprite(name, frame, o.evo, o.mono, o.bare);
   g.drawImage(p.img, p.x, p.y, p.w, p.h);
+  if (o.after) o.after();                             // 絵と同じ向き・大きさで、あとから描き足す部品（ヨトバリの杖）
   g.restore();
 }
 
@@ -1274,7 +1277,7 @@ function drawAllTags() {
     if (f.x < camX - 60 || f.x > camX + viewW + 60 || seen.some(s => s.id === f.def.id && Math.abs(s.x - f.x) < (f.side === 1 ? 90 : 40))) continue;
     seen.push({ id: f.def.id, x: f.x });
     const tags = f.side === -1 ? f.def.type.map(t => TYPES[t]) : [...allyTags(f.def.strong), ...allyTags(f.def.guard, true)], half = tagWidth(tags) / 2;
-    let y = GROUND - (f.def.boss ? 218 : isStar(f.def) ? (f.evo > 2 ? 206 + (f.evo - 3) * 10 : 168) : f.evo === 2 ? 158 : 137);
+    let y = GROUND - (f.def.boss ? 218 : isStar(f.def) ? (f.evo > 2 ? 206 + (f.evo - 3) * 10 : 168) : f.evo === 2 ? 158 : 137) - (FLOAT[f.def.id] || 0);   // 浮いているキャラは、そのぶん上に
     while (placed.some(p => Math.abs(p.x - f.x) < p.half + half + 3 && Math.abs(p.y - y) < 18) && y > 60) y -= 19;
     placed.push({ x: f.x, y, half });
     drawTags(tags, f.x, y);
@@ -1296,13 +1299,23 @@ function drawTags(types, x, y) {
 const AURA = { nijitape: '#e6e6e6', tablet: '#5fe8ff', yotobari: '#a08bff', yukishiro: '#d8f3ff', hoshiochi: '#ffb347', randcut: '#ff5a6a', santafude: '#ffd84d', monokeshi: '#3fd0a0', sumiryu: '#9a6bff' };
 function drawFighter(f) {
   const lane = (f.id * 7) % 22, y = GROUND + lane - 4, boss = f.def.boss, s = boss ? 1.25 : f.evo > 2 ? 1.16 + (f.evo - 2) * 0.03 : [1, 1.08, 1.16][f.evo] || 1;
-  let x = f.x, rot = 0, bob = 0, frame = 0;
+  let x = f.x, rot = 0, bob = 0, frame = 0, wand = 0, glow = 0;
+  const lift = (FLOAT[f.def.id] || 0) * s;           // 浮いているキャラは、地面から少し上に
   if (watched()) { /* 先生が見ている間は、ただの文房具のふり */ }
   else if (f.state === 'knock') { rot = -f.side * 0.35; bob = -Math.sin((0.35 - f.t) / 0.35 * Math.PI) * 34; }
   else if (f.stop > 0) rot = Math.sin(battle.time * 40) * 0.03;
+  else if (lift) {                                    // 浮いているキャラ：ゆっくり上下にただよい、形も少しずつ変わる。ふりかぶりと攻撃も、なめらかに
+    const t = battle.time + f.id * 0.37, k = f.side, ease = q => q * q * (3 - 2 * q), back = Math.min(0.45, f.def.interval * 0.4);
+    frame = (Math.sin(t * 3.2) + 1) / 2; bob = Math.sin(t * 2.3) * 6; rot = Math.sin(t * 1.7) * 0.035; wand = Math.sin(t * 2.6) * 0.12;
+    if (f.state === 'walk') rot += k * 0.04;
+    else if (f.state === 'windup') { const q = ease(Math.max(0, Math.min(1, 1 - f.t / f.def.windup))); rot -= k * 0.14 * q; x -= k * 6 * q; wand = -1.1 * q; glow = q; }
+    else if (f.rest > f.def.interval - back) { const q = (f.def.interval - f.rest) / back, p = Math.sin(Math.min(1, q) * Math.PI); x += k * 12 * p; rot += k * 0.12 * p; glow = 1 - Math.min(1, q);
+      wand = q < 0.4 ? -1.1 + 1.9 * ease(q / 0.4) : 0.8 * (1 - ease(Math.min(1, (q - 0.4) / 0.6))); }   // 杖を上から前へふり下ろし、もとにもどす
+  }
   else if (f.state === 'walk') { frame = Math.floor(f.age * 6) % 2; rot = Math.sin(f.age * 12) * 0.05; bob = -Math.abs(Math.sin(f.age * 12)) * 4; }
   else if (f.state === 'windup') rot = -f.side * 0.22;
   else if (f.rest > f.def.interval - 0.15) { x += f.side * 14; rot = f.side * 0.24; }
+  bob -= lift;
   if (isStar(f.def)) {                                // 限定と伝説レアの足もとの光
     const r = 62 + Math.sin(battle.time * 4) * 6; g.strokeStyle = f.evo > 2 ? formColor(f.def.id, f.evo) : AURA[f.def.id]; g.lineWidth = f.evo > 2 ? 8 : 5; g.globalAlpha = 0.85;
     g.beginPath(); g.ellipse(f.x, y + 2, r, r * 0.22, 0, 0, 7); g.stroke(); g.globalAlpha = 1;
@@ -1318,15 +1331,17 @@ function drawFighter(f) {
     for (const k of [-1, 1]) line(g, [[f.x + k * 92, y - 190], [f.x + k * 80, y - 206], [f.x + k * 98, y - 214], [f.x + k * 88, y - 232]], '#ff4a2e', 6);
   }
   g.fillStyle = 'rgba(10,25,30,.35)'; g.beginPath(); g.ellipse(f.x, y + 2, 28 * s, 6, 0, 0, 7); g.fill();
-  put(f.def.id, frame, x, y + bob, { rot, s, evo: f.evo, flip: f.side === -1 && !f.def.type, mono: f.side === -1 && !!battle.stage && battle.stage.theme === 'tapecave' });   // 色がない世界では、敵はみんな白黒
+  const wavy = f.def.id === 'yotobari';             // ヨトバリの杖は、絵からはずして、ここで動かす
+  put(f.def.id, frame, x, y + bob, { rot, s, evo: f.evo, flip: f.side === -1 && !f.def.type, mono: f.side === -1 && !!battle.stage && battle.stage.theme === 'tapecave',   // 色がない世界では、敵はみんな白黒
+    bare: wavy, after: wavy && (() => { g.translate(YOTO_HAND[0], YOTO_HAND[1]); yotoWand(g, wand, glow, true); }) });
   if (f.slow > 0) { g.fillStyle = 'rgba(255,243,209,.9)'; g.beginPath(); g.ellipse(f.x, y, 26 * s, 6, 0, 0, 7); g.fill(); }
-  if (f.stop > 0) { g.save(); g.translate(f.x, y - 34 * s); g.rotate(-0.25); g.globalAlpha = 0.75; g.fillStyle = '#e6cf95'; g.fillRect(-42 * s, -9, 84 * s, 18); g.restore(); }
+  if (f.stop > 0) { g.save(); g.translate(f.x, y - 34 * s - lift); g.rotate(-0.25); g.globalAlpha = 0.75; g.fillStyle = '#e6cf95'; g.fillRect(-42 * s, -9, 84 * s, 18); g.restore(); }
   const low = y - (boss ? 196 : 112);
   if (f.weak > 0) poly(g, [[f.x - 34, low - 12], [f.x - 22, low - 12], [f.x - 22, low], [f.x - 16, low], [f.x - 28, low + 13], [f.x - 40, low], [f.x - 34, low]], '#3d8fd1');
   if (f.crack > 0) line(g, [[f.x + 22, low - 12], [f.x + 30, low - 4], [f.x + 22, low + 2], [f.x + 32, low + 12]], '#ff5a3c', 4);
   if (f.side === 1 && battle.buff.power > 0) poly(g, [[f.x - 8, y - 112], [f.x, y - 122], [f.x + 8, y - 112]], '#ff8a3c');
   if (f.hp < f.maxHp) {
-    const w = boss ? 130 : 44, top = y - (boss ? 205 : 124);
+    const w = boss ? 130 : 44, top = y - (boss ? 205 : 124) - lift;
     g.fillStyle = INK; g.fillRect(f.x - w / 2 - 1, top - 1, w + 2, 7);
     g.fillStyle = f.side === 1 ? '#7fd18b' : '#ff8a70'; g.fillRect(f.x - w / 2, top, w * Math.max(0, f.hp / f.maxHp), 5);
   }
@@ -1383,6 +1398,44 @@ function drawEffects(dt) {
     } else if (e.kind === 'slash') {
       const r = 70 * Math.min(1, p * 3);
       for (const k of [1, -1]) { line(g, [[e.x - r, e.y - r * k], [e.x + r, e.y + r * k]], '#8fd0ff', 12 * (1 - p)); line(g, [[e.x - r, e.y - r * k], [e.x + r, e.y + r * k]], '#fff', 5 * (1 - p)); }
+    } else if (e.kind === 'circle') {                   // 紫の魔法陣。敵の足もとでまわりながら開き、光の柱が立つ
+      const R = (e.r || 70) * Math.min(1, p * 4), cy = GROUND + 4, spin = e.t * 2.4 + e.x;
+      if (p < 0.7) {
+        const h = 230 * Math.min(1, p * 5), w = R * 0.5, lg = g.createLinearGradient(0, cy - h, 0, cy);
+        lg.addColorStop(0, 'rgba(160,139,255,0)'); lg.addColorStop(1, 'rgba(200,184,255,.85)');
+        g.globalAlpha = 1 - p / 0.7; g.fillStyle = lg; g.fillRect(e.x - w, cy - h, w * 2, h);
+      }
+      g.globalAlpha = Math.min(1, (1 - p) * 2.5);
+      g.save(); g.translate(e.x, cy); g.scale(1, 0.3);
+      g.lineWidth = 7; g.strokeStyle = '#7a4fe0'; g.beginPath(); g.arc(0, 0, R, 0, 7); g.stroke();
+      g.lineWidth = 3; g.strokeStyle = '#e0d4ff'; g.beginPath(); g.arc(0, 0, R * 0.8, 0, 7); g.stroke();
+      g.lineWidth = 4; g.strokeStyle = '#b89cff'; g.beginPath();
+      for (let i = 0; i <= 5; i++) { const t = spin + i * Math.PI * 0.8, px = Math.cos(t) * R * 0.8, py = Math.sin(t) * R * 0.8; i ? g.lineTo(px, py) : g.moveTo(px, py); }   // 星
+      g.stroke();
+      for (let i = 0; i < 12; i++) { const t = -spin * 0.7 + i * Math.PI / 6; dot(g, Math.cos(t) * R * 0.9, Math.sin(t) * R * 0.9, 3.5, i % 2 ? '#fff6c9' : '#c9b8ff'); }   // まわりの小さな文字
+      g.restore();
+    } else if (e.kind === 'flame') {                    // 紫のほのお。地面から何本も立ちのぼって、ゆらぐ
+      const s = e.size || 1, rise = Math.min(1, p * 3), base = GROUND + 2;
+      g.globalAlpha = Math.min(1, (1 - p) * 2);
+      for (let i = 0; i < 7; i++) {
+        const r = q => { const v = Math.sin((i + 1) * q + e.x) * 999; return v - Math.floor(v); };
+        const x = e.x + (r(12.9) - 0.5) * 80 * s, h = (50 + r(78.2) * 80) * s * rise * (1 - p * 0.4), w = (12 + r(5.1) * 10) * s, sway = Math.sin(e.t * 18 + i) * 7 * s;
+        for (const [k, c] of [[1, '#5a2fb8'], [0.72, '#a070ff'], [0.42, '#f3e8ff']]) { g.fillStyle = c; g.beginPath(); g.moveTo(x - w * k, base); g.quadraticCurveTo(x - w * k, base - h * k * 0.55, x + sway * k, base - h * k); g.quadraticCurveTo(x + w * k, base - h * k * 0.55, x + w * k, base); g.closePath(); g.fill(); }
+      }
+    } else if (e.kind === 'breath') {                   // 口からはく、紫の火のいき
+      const k = e.side, x0 = e.from + k * e.dx, y0 = GROUND - e.dy, x1 = e.x, y1 = GROUND - 40, reach = Math.min(1, p * 3.5), s = e.size || 1;
+      g.globalAlpha = Math.min(1, (1 - p) * 2) * 0.9;
+      for (let i = 0; i < 14; i++) { const q = i / 13 * reach, wob = Math.sin(e.t * 30 + i * 1.7) * 6 * s; dot(g, x0 + (x1 - x0) * q, y0 + (y1 - y0) * q + wob, (5 + q * 15) * s, i % 3 ? '#9a6bff' : '#ecdfff'); }
+    } else if (e.kind === 'blade') {                    // ランドセルカッターの、のびる刃。ぐーんとのびて、少し止まり、もどる
+      const k = e.side, y = GROUND - 66, x0 = e.from + k * 34, out = p < 0.3 ? p / 0.3 : p < 0.6 ? 1 : 1 - (p - 0.6) / 0.4, len = Math.abs(e.x + k * 40 - x0) * out, x1 = x0 + k * len;
+      g.globalAlpha = 1;
+      if (len > 4) {
+        poly(g, [[x0, y - 13], [x1 - k * 18, y - 13], [x1 + k * 4, y + 13], [x0, y + 13]], '#4aa3e0');
+        poly(g, [[x0, y - 9], [x1 - k * 18, y - 9], [x1 - k * 2, y + 9], [x0, y + 9]], '#dff6ff');
+        for (let d = 28; d < len - 20; d += 28) line(g, [[x0 + k * d, y + 9], [x0 + k * (d + 12), y - 9]], '#7fb6d9', 2);   // カッターの刃の折り線
+        line(g, [[x0, y - 2], [x1 - k * 12, y - 2]], '#ffffff', 3);
+        g.globalAlpha = 0.5; dot(g, x1, y, 18, '#bfe9ff'); g.globalAlpha = 1;
+      }
     } else if (e.kind === 'text') {
       const x = e.fixed ? camX + viewW / 2 : e.x;
       g.globalAlpha = Math.min(1, (1 - p) * 2);
@@ -1442,12 +1495,12 @@ function handleEvents() {
   for (const e of b.events.splice(0)) {
     if (e.type === 'hit') {
       const y = GROUND - 42;
-      const fx = (unitOf(e.id) || {}).fx;
+      const def = unitOf(e.id) || MINIONS[e.id] || {}, fx = def.fx;
       if (fx === 'cutter') effects.push({ kind: 'slash', x: e.x, y, t: 0, life: 0.4 }, { kind: 'slash', x: e.x + 70, y: y - 20, t: 0, life: 0.45 }, { kind: 'slash', x: e.x - 50, y: y - 10, t: 0, life: 0.35 });
       else if (fx === 'slash') effects.push({ kind: 'slash', x: e.x, y, t: 0, life: 0.3 });
       else if (fx === 'flash') effects.push({ kind: 'cone', side: e.side, from: e.from, x: e.x, t: 0, life: 0.35 });
       else if (fx === 'tape') effects.push({ kind: 'tape', side: e.side, from: e.from, x: e.x, t: 0, life: 0.5 }, { kind: 'wrap', x: e.x, t: 0, life: 0.9 });
-      else if (fx && fx !== 'night' && fx !== 'xmas' ||['stapler', 'sticky', 'lead', 'fountain'].includes(e.id)) effects.push({ kind: fx === 'beam' ? 'beam' : 'shot', side: e.side, from: e.from, x: e.x, y, t: 0, life: 0.14 });
+      else if (fx && !['night', 'xmas', 'magic', 'ryu', 'flame'].includes(fx) || ['stapler', 'sticky', 'lead', 'fountain'].includes(e.id)) effects.push({ kind: fx === 'beam' ? 'beam' : 'shot', side: e.side, from: e.from, x: e.x, y, t: 0, life: 0.14 });
       effects.push({ kind: 'spark', x: e.x, y, r: e.big || e.crit ? 52 : 26, color: e.side === 1 ? '#fff1a8' : '#ffb09c', t: 0, life: 0.28 });
       if (e.crit) effects.push({ kind: 'text', text: '大当たり！', color: '#d7ee3f', x: e.x, y: GROUND - 120, size: 30, t: 0, life: 0.8 });
       else if (e.guard && Math.random() < 0.5) effects.push({ kind: 'text', text: 'ガード', color: '#bfe4ff', x: e.x, y: GROUND - 115, size: 18, t: 0, life: 0.6 });
@@ -1458,6 +1511,17 @@ function handleEvents() {
       } else if (fx === 'night') {
         effects.push({ kind: 'wave', x: e.x, r: 330, color: '#a08bff', fill: '#1a1533', t: 0, life: 0.9 }, { kind: 'spark', x: e.x, y, r: 150, color: '#c9b8ff', t: 0, life: 0.6 }, { kind: 'text', text: unitOf(e.id).shout + '！', color: '#d3c6ff', x: e.x, y: GROUND - 165, size: 46, t: 0, life: 1 });
         shake = 14; Sound.play('boom');
+      } else if (fx === 'magic' || fx === 'ryu') {     // ヨトバリ：敵の足もとに紫の魔法陣 / スミリュウ：遠くは魔法陣、近くは紫のほのお
+        const spots = []; for (const x of e.xs && e.xs.length ? e.xs : [e.x]) if (!spots.some(s => Math.abs(s - x) < 45)) spots.push(x);
+        const near = x => fx === 'ryu' && Math.abs(x - e.from) <= def.near;
+        for (const x of spots.slice(0, 10)) effects.push(near(x) ? { kind: 'flame', x, size: 1.1, t: 0, life: 0.8 } : { kind: 'circle', x, r: fx === 'ryu' ? 82 : 72, t: 0, life: 1 });
+        const close = spots.filter(near);
+        if (close.length) effects.push({ kind: 'breath', side: e.side, from: e.from, dx: 96, dy: 150, x: close[0], size: 1.2, t: 0, life: 0.6 });
+        effects.push({ kind: 'text', text: def.shout + '！', color: '#d3c6ff', x: e.x, y: GROUND - 175, size: 44, t: 0, life: 1 });
+        shake = fx === 'ryu' ? 14 : 10; Sound.play('boom');
+      } else if (fx === 'flame') {                       // ちび墨龍の、小さな紫のほのお
+        effects.push({ kind: 'breath', side: e.side, from: e.from, dx: 42, dy: 72, x: e.x, size: 0.55, t: 0, life: 0.45 }, { kind: 'flame', x: e.x, size: 0.55, t: 0, life: 0.55 });
+        Sound.play('hit');
       } else if (fx === 'xmas') {
         effects.push({ kind: 'wave', x: e.x, r: 320, color: '#ffd84d', fill: '#e6fbff', t: 0, life: 0.8 }, { kind: 'snow', x: e.x, t: 0, life: 1.5 }, { kind: 'text', text: unitOf(e.id).shout + '！', color: '#ffe68a', x: e.x, y: GROUND - 165, size: 42, t: 0, life: 1.1 });
         shake = 10; Sound.play('boom'); Sound.play('note');
@@ -1475,6 +1539,13 @@ function handleEvents() {
         effects.push({ kind: 'wave', x: e.x, r: 240, t: 0, life: 0.6 }, { kind: 'spark', x: e.x, y, r: 130, color: '#f08a24', t: 0, life: 0.5 }, { kind: 'text', text: unitOf(e.id).shout ? unitOf(e.id).shout + '！' : e.id === 'bombpen' ? 'ドカーン！' : 'ドン！', color: '#ffb35c', x: e.x, y: GROUND - 150, size: 42, t: 0, life: 0.8 });
         shake = 12; Sound.play('boom');
       } else Sound.play(e.crit ? 'crit' : e.big ? 'big' : 'hit');
+    } else if (e.type === 'stretch') {                  // ランドセルカッターが、刃をのばした
+      effects.push({ kind: 'blade', side: e.side, from: e.from, x: e.x, t: 0, life: 0.6 }, { kind: 'slash', x: e.x, y: GROUND - 60, t: 0, life: 0.35 });
+      if (!effects.some(x => x.text === 'のびろ！カッター！' && x.t < 1.5)) effects.push({ kind: 'text', text: 'のびろ！カッター！', color: '#bfe9ff', x: (e.from + e.x) / 2, y: GROUND - 150, size: 30, t: 0, life: 0.9 });
+      shake = Math.max(shake, 6); Sound.play('crit');
+    } else if (e.type === 'minion') {                   // スミリュウが、ちび墨龍を呼んだ
+      effects.push({ kind: 'circle', x: e.x + e.side * 12, r: 48, t: 0, life: 0.8 }, { kind: 'text', text: 'ちび墨龍、しゅつげん！', color: '#d3c6ff', x: e.x, y: GROUND - 190, size: 24, t: 0, life: 1.1 });
+      Sound.play('note');
     } else if (e.type === 'heal') {
       effects.push({ kind: 'text', text: '＋', color: '#9df0a8', x: e.x, y: GROUND - 100, size: 26, t: 0, life: 0.6 });
     } else if (e.type === 'special') {
