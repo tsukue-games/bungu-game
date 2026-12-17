@@ -421,6 +421,7 @@ class Battle {
     const at = hit.length ? hit[0].x : f.x + f.side * d.range;
     const ev = { type: 'hit', x: at, from: f.x, side: f.side, id: d.id, big: d.atk >= 80, crit, bonus, guard };
     if (d.fx === 'magic' || d.fx === 'ryu') ev.xs = hit.slice(0, 16).map(o => Math.round(o.x));   // 魔法陣やほのおを出す場所（当たった敵ひとりずつ）
+    if (d.fx === 'ryu' || d.fx === 'flame') ev.who = f.id;   // 火をはいた龍（画面では、その口から火を出す）
     this.events.push(ev);
   }
 

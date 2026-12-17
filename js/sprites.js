@@ -553,7 +553,7 @@ const DRAW = {
 
   /* ---------- 秘伝 ---------- */
   sumiryu(g, f) {                                      // 開いた巻物から立ちのぼる、墨の龍
-    const a = mix(f, -3, 3), path = () => { g.beginPath(); g.moveTo(-4, -16); g.bezierCurveTo(-112, -22, -96, -104 + a, -22, -86); g.bezierCurveTo(40, -70, 84, -86 - a, 34, -132); }, body = (w, c) => { path(); g.lineWidth = w; g.strokeStyle = c; g.stroke(); };
+    const a = mix(f, -5, 5), path = () => { g.beginPath(); g.moveTo(-4, -16); g.bezierCurveTo(-112, -22, -96, -104 + a, -22, -86); g.bezierCurveTo(40, -70, 84, -86 - a, 34, -132); }, body = (w, c) => { path(); g.lineWidth = w; g.strokeStyle = c; g.stroke(); };
     g.lineCap = g.lineJoin = 'round';
     for (const [x, y, r] of [[-66, -100, 13], [-84, -74, 11], [60, -62, 12], [-40, -110, 9], [74, -84, 9]]) dot(g, x, y + a, r, '#6d4fc4');   // 墨のけむり
     for (const [x, y, dx, dy] of [[-86, -56, -24, -10], [-60, -96, -14, -20], [-10, -90, 4, -24], [40, -78, 20, 16]]) poly(g, [[x - dy * 0.3, y + dx * 0.3], [x + dx, y + dy + a], [x + dy * 0.3, y - dx * 0.3]], '#f4c542');

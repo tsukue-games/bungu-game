@@ -31,8 +31,42 @@ const SONGS = {
     chords: 'Em Em C D Em Am B B',
     melody: `E5 . . B4 E5 . G5 . | F#5 E5 . B4 . . D5 . | C5 . E5 . G5 . E5 C5 | D5 . F#5 . A5 . . .
            | B5 . A5 G5 . E5 . . | C5 . E5 A5 . G5 E5 . | D#5 . F#5 . B4 . D#5 . | B5 . B4 B4 B5 . B4 .`
+  },
+
+  /* ここから下は、敵が強いステージの曲（main.js の MUSIC_TIERS で、ステージの強さから選ぶ） */
+  /* 戦闘・つよい：ピンチの行進 */
+  battle2: {
+    bpm: 156, lead: 'square', drums: 'march',
+    chords: 'Gm Gm D# F Gm Cm D D',
+    melody: `G4 . A#4 D5 . G5 F5 D5 | A#4 . A4 G4 . D5 . . | D#5 . D5 A#4 . G4 A#4 D#5 | F5 . D5 . C5 A4 . F4
+           | G4 G4 . A#4 D5 . G5 . | D#5 . C5 . G4 C5 D#5 . | D5 . F#5 A5 . F#5 D5 A4 | F#4 . A4 . D5 . . .`
+  },
+  /* 戦闘・すごくつよい：よごれ大軍団 */
+  battle3: {
+    bpm: 168, lead: 'sawtooth', drums: 'rush',
+    chords: 'Cm Cm G# A# Cm Fm G G',
+    melody: `C5 . C5 D#5 . G5 . D#5 | F5 D#5 D5 C5 . G4 . . | G#4 . C5 D#5 . G#5 . G5 | F5 . D5 . A#4 . D5 F5
+           | G5 . D#5 . C5 . G5 C6 | G#5 . G5 F5 . C5 F5 G#5 | G5 . B4 D5 . G5 F5 D5 | B4 . D5 . G5 . G4 .`
+  },
+  /* 戦闘・さいきょう（超スーパー激ムズコース・デジタルの世界）：さいきょうの戦場 */
+  battle4: {
+    bpm: 180, lead: 'sawtooth', drums: 'storm',
+    chords: 'Dm Dm A# A# C C A A Dm Gm A# A Dm C A# A',
+    melody: `D5 . A4 D5 F5 . E5 D5 | A5 . . G5 F5 . E5 . | F5 . D5 . A#4 . D5 F5 | A#5 . A5 . G5 . F5 .
+           | E5 . C5 E5 G5 . E5 G5 | C6 . . A#5 A5 . G5 . | A5 . E5 . C#5 . E5 A5 | C#6 . . . A4 . C#5 E5
+           | D6 . A5 . F5 . D5 . | D5 . G5 A#5 D6 . A#5 G5 | F5 . A#5 . D6 . F5 . | E5 . A5 C#6 E6 . C#6 A5
+           | D6 . C6 A#5 A5 . F5 D5 | E5 . G5 . C6 . E5 G5 | F5 . D5 F5 A#5 . A5 G5 | A5 . . . A4 . A4 .`
+  },
+  /* ボス・すごくつよい：最強のよごれ */
+  boss2: {
+    bpm: 178, lead: 'sawtooth', drums: 'rush',
+    chords: 'F#m F#m D E F#m Bm C# C#',
+    melody: `F#5 . . C#5 F#5 . A5 . | G#5 F#5 . C#5 . . E5 . | D5 . F#5 . A5 . F#5 D5 | E5 . G#5 . B5 . . .
+           | C#6 . B5 A5 . F#5 . . | D5 . F#5 B5 . A5 F#5 . | F5 . G#5 . C#5 . F5 . | C#6 . C#5 C#5 C#6 . C#5 .`
   }
 };
+/* ボス・さいきょう：最強のよごれを、もっと速く、太鼓をもっと激しく */
+SONGS.boss3 = { bpm: 192, lead: 'sawtooth', drums: 'storm', chords: SONGS.boss2.chords, melody: SONGS.boss2.melody };
 
 const NOTE_NO = { C: 0, 'C#': 1, D: 2, 'D#': 3, E: 4, F: 5, 'F#': 6, G: 7, 'G#': 8, A: 9, 'A#': 10, B: 11 };
 const hz = n => 440 * Math.pow(2, (n - 69) / 12);
@@ -157,7 +191,8 @@ const Sound = {
     if (beat % 4 === 2) this.noise(t, 0.12, 1800, 0.32, to);              // 紙をはじく「パン」
     if (beat % 2 === 1) this.snip(t, to);
     if (beat === 7) { this.tap(t, to, 0.2); this.tap(t + len / 2, to, 0.2); }
-    if (song.drums === 'rush' && beat % 2 === 0) this.tap(t + len / 2, to, 0.16);
+    if ((song.drums === 'rush' || song.drums === 'storm') && beat % 2 === 0) this.tap(t + len / 2, to, 0.16);
+    if (song.drums === 'storm' && beat % 4 === 2) this.voice(t, 110, 0.12, 'sine', 0.42, to, 40);   // さいきょうの曲：「ドン」をもう1つ足して、あらしのように
   },
   tap(t, to, vol) { this.voice(t, 1150, 0.045, 'triangle', vol, to, 700); },            // えんぴつの「コツ」
   snip(t, to) { this.noise(t, 0.035, 6500, 0.2, to); this.noise(t + 0.05, 0.03, 8200, 0.13, to); }, // はさみの「チョキ」

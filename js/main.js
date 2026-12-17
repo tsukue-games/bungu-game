@@ -822,7 +822,14 @@ document.querySelectorAll('.adminBtn').forEach(b => b.onclick = openAdmin);
 /* ひらめきやノートの持ち主。1人用では戦場そのもの、対戦では自分の席 */
 const me = () => battle.seats ? battle.seats[1] : battle;
 let battle = null, stageNo = 0, paused = false, speed = 1, effects = [], shake = 0, cards = [], bossOn = false;
-const songNow = () => bossOn ? 'boss' : 'battle';
+/* 曲は、敵の強さで変わる。ステージの強さ（mag × late）が min 以上なら、その段の曲 [ふだんの曲, ボスの曲]。
+   ふつう：図かん1〜25・授業中・聖夜 / つよい：26〜60・反逆編のあと半分・色がない世界 / すごくつよい：61〜70 / さいきょう：超スーパー激ムズ・デジタル */
+const MUSIC_TIERS = [{ min: 80, songs: ['battle4', 'boss3'] }, { min: 15, songs: ['battle3', 'boss2'] }, { min: 3, songs: ['battle2', 'boss'] }, { min: 0, songs: ['battle', 'boss'] }];
+function musicTier() {
+  const s = battle && !duel && battle.stage, pow = s ? (s.mag || 1) * (s.late || 1) : 0;
+  return MUSIC_TIERS.find(m => pow >= m.min);
+}
+const songNow = () => musicTier().songs[bossOn ? 1 : 0];
 
 let eventNow = null;                                  // イベントに挑戦中なら { ev, lv }
 let playing = 'main';                                  // 戦っている冒険（ROUTES の名前）
@@ -837,7 +844,7 @@ function startBattle(i, event, from) {
   camX = 0; setFollow(true);
   $('pop').hidden = true;
   $('btnPause').disabled = $('btnAdmin').disabled = false;
-  Sound.start(); Sound.playSong('battle');
+  Sound.start(); Sound.playSong(songNow());
   cards = save.team.map((id, k) => {
     const u = unitOf(id), d = defOf(u), b = button('', () => battle && !paused && pressCard(u), 'card' + (isStar(u) ? ' lim' : ''));
     b.title = u.note;
@@ -1297,6 +1304,8 @@ function drawTags(types, x, y) {
 }
 
 const AURA = { nijitape: '#e6e6e6', tablet: '#5fe8ff', yotobari: '#a08bff', yukishiro: '#d8f3ff', hoshiochi: '#ffb347', randcut: '#ff5a6a', santafude: '#ffd84d', monokeshi: '#3fd0a0', sumiryu: '#9a6bff' };
+const FREE_FLY = { sumiryu: 1, miniryu: 0.8 };       // 空を自由に飛びまわる大きさ（浮いているキャラのうち、秘伝の龍とその手下）
+const MOUTH = { sumiryu: [96, -122], miniryu: [44, -36] };   // 絵の中の、龍の口の場所
 function drawFighter(f) {
   const lane = (f.id * 7) % 22, y = GROUND + lane - 4, boss = f.def.boss, s = boss ? 1.25 : f.evo > 2 ? 1.16 + (f.evo - 2) * 0.03 : [1, 1.08, 1.16][f.evo] || 1;
   let x = f.x, rot = 0, bob = 0, frame = 0, wand = 0, glow = 0;
@@ -1307,15 +1316,25 @@ function drawFighter(f) {
   else if (lift) {                                    // 浮いているキャラ：ゆっくり上下にただよい、形も少しずつ変わる。ふりかぶりと攻撃も、なめらかに
     const t = battle.time + f.id * 0.37, k = f.side, ease = q => q * q * (3 - 2 * q), back = Math.min(0.45, f.def.interval * 0.4);
     frame = (Math.sin(t * 3.2) + 1) / 2; bob = Math.sin(t * 2.3) * 6; rot = Math.sin(t * 1.7) * 0.035; wand = Math.sin(t * 2.6) * 0.12;
+    let rise = 0, dash = 0;                           // rise：ふりかぶりで上がる量 / dash：攻撃でとびこむ量（どちらも 0〜1）
     if (f.state === 'walk') rot += k * 0.04;
-    else if (f.state === 'windup') { const q = ease(Math.max(0, Math.min(1, 1 - f.t / f.def.windup))); rot -= k * 0.14 * q; x -= k * 6 * q; wand = -1.1 * q; glow = q; }
-    else if (f.rest > f.def.interval - back) { const q = (f.def.interval - f.rest) / back, p = Math.sin(Math.min(1, q) * Math.PI); x += k * 12 * p; rot += k * 0.12 * p; glow = 1 - Math.min(1, q);
+    else if (f.state === 'windup') { const q = ease(Math.max(0, Math.min(1, 1 - f.t / f.def.windup))); rot -= k * 0.14 * q; x -= k * 6 * q; wand = -1.1 * q; glow = q; rise = q; }
+    else if (f.rest > f.def.interval - back) { const q = (f.def.interval - f.rest) / back, p = Math.sin(Math.min(1, q) * Math.PI); x += k * 12 * p; rot += k * 0.12 * p; glow = 1 - Math.min(1, q); dash = p;
       wand = q < 0.4 ? -1.1 + 1.9 * ease(q / 0.4) : 0.8 * (1 - ease(Math.min(1, (q - 0.4) / 0.6))); }   // 杖を上から前へふり下ろし、もとにもどす
+    const free = FREE_FLY[f.def.id];
+    if (free) {                                       // 秘伝の龍と手下：8の字をえがいて、前後・上下に大きく自由に飛びまわる。ときどき高くまいあがる
+      const w = t * 0.85, soar = Math.max(0, Math.sin(t * 0.33)) ** 2;
+      x += (Math.sin(w) * 26 + k * dash * 20) * free;
+      bob += (Math.sin(w * 2) * 14 - soar * 26 - rise * 24 + dash * 10) * free;
+      rot += (Math.cos(w) * 0.08 + Math.cos(w * 2) * 0.05 - k * rise * 0.1) * free;
+    }
   }
   else if (f.state === 'walk') { frame = Math.floor(f.age * 6) % 2; rot = Math.sin(f.age * 12) * 0.05; bob = -Math.abs(Math.sin(f.age * 12)) * 4; }
   else if (f.state === 'windup') rot = -f.side * 0.22;
   else if (f.rest > f.def.interval - 0.15) { x += f.side * 14; rot = f.side * 0.24; }
   bob -= lift;
+  const mouth = MOUTH[f.def.id];
+  if (mouth) f.mouth = [x + f.side * mouth[0] * s, y + bob + mouth[1] * s];   // 火をはくときの、口の場所（飛びまわっても、口から火が出るように）
   if (isStar(f.def)) {                                // 限定と伝説レアの足もとの光
     const r = 62 + Math.sin(battle.time * 4) * 6; g.strokeStyle = f.evo > 2 ? formColor(f.def.id, f.evo) : AURA[f.def.id]; g.lineWidth = f.evo > 2 ? 8 : 5; g.globalAlpha = 0.85;
     g.beginPath(); g.ellipse(f.x, y + 2, r, r * 0.22, 0, 0, 7); g.stroke(); g.globalAlpha = 1;
@@ -1423,7 +1442,7 @@ function drawEffects(dt) {
         for (const [k, c] of [[1, '#5a2fb8'], [0.72, '#a070ff'], [0.42, '#f3e8ff']]) { g.fillStyle = c; g.beginPath(); g.moveTo(x - w * k, base); g.quadraticCurveTo(x - w * k, base - h * k * 0.55, x + sway * k, base - h * k); g.quadraticCurveTo(x + w * k, base - h * k * 0.55, x + w * k, base); g.closePath(); g.fill(); }
       }
     } else if (e.kind === 'breath') {                   // 口からはく、紫の火のいき
-      const k = e.side, x0 = e.from + k * e.dx, y0 = GROUND - e.dy, x1 = e.x, y1 = GROUND - 40, reach = Math.min(1, p * 3.5), s = e.size || 1;
+      const k = e.side, x0 = e.sx != null ? e.sx : e.from + k * e.dx, y0 = e.sy != null ? e.sy : GROUND - e.dy, x1 = e.x, y1 = GROUND - 40, reach = Math.min(1, p * 3.5), s = e.size || 1;
       g.globalAlpha = Math.min(1, (1 - p) * 2) * 0.9;
       for (let i = 0; i < 14; i++) { const q = i / 13 * reach, wob = Math.sin(e.t * 30 + i * 1.7) * 6 * s; dot(g, x0 + (x1 - x0) * q, y0 + (y1 - y0) * q + wob, (5 + q * 15) * s, i % 3 ? '#9a6bff' : '#ecdfff'); }
     } else if (e.kind === 'blade') {                    // ランドセルカッターの、のびる刃。ぐーんとのびて、少し止まり、もどる
@@ -1494,7 +1513,7 @@ function handleEvents() {
   const b = battle;
   for (const e of b.events.splice(0)) {
     if (e.type === 'hit') {
-      const y = GROUND - 42;
+      const y = GROUND - 42, who = e.who && b.fighters.find(o => o.id === e.who), mouth = who && who.mouth ? { sx: who.mouth[0], sy: who.mouth[1] } : {};   // 火をはいた龍の、いまの口の場所
       const def = unitOf(e.id) || MINIONS[e.id] || {}, fx = def.fx;
       if (fx === 'cutter') effects.push({ kind: 'slash', x: e.x, y, t: 0, life: 0.4 }, { kind: 'slash', x: e.x + 70, y: y - 20, t: 0, life: 0.45 }, { kind: 'slash', x: e.x - 50, y: y - 10, t: 0, life: 0.35 });
       else if (fx === 'slash') effects.push({ kind: 'slash', x: e.x, y, t: 0, life: 0.3 });
@@ -1516,11 +1535,11 @@ function handleEvents() {
         const near = x => fx === 'ryu' && Math.abs(x - e.from) <= def.near;
         for (const x of spots.slice(0, 10)) effects.push(near(x) ? { kind: 'flame', x, size: 1.1, t: 0, life: 0.8 } : { kind: 'circle', x, r: fx === 'ryu' ? 82 : 72, t: 0, life: 1 });
         const close = spots.filter(near);
-        if (close.length) effects.push({ kind: 'breath', side: e.side, from: e.from, dx: 96, dy: 150, x: close[0], size: 1.2, t: 0, life: 0.6 });
+        if (close.length) effects.push({ kind: 'breath', side: e.side, from: e.from, dx: 96, dy: 150, ...mouth, x: close[0], size: 1.2, t: 0, life: 0.6 });
         effects.push({ kind: 'text', text: def.shout + '！', color: '#d3c6ff', x: e.x, y: GROUND - 175, size: 44, t: 0, life: 1 });
         shake = fx === 'ryu' ? 14 : 10; Sound.play('boom');
       } else if (fx === 'flame') {                       // ちび墨龍の、小さな紫のほのお
-        effects.push({ kind: 'breath', side: e.side, from: e.from, dx: 42, dy: 72, x: e.x, size: 0.55, t: 0, life: 0.45 }, { kind: 'flame', x: e.x, size: 0.55, t: 0, life: 0.55 });
+        effects.push({ kind: 'breath', side: e.side, from: e.from, dx: 42, dy: 72, ...mouth, x: e.x, size: 0.55, t: 0, life: 0.45 }, { kind: 'flame', x: e.x, size: 0.55, t: 0, life: 0.55 });
         Sound.play('hit');
       } else if (fx === 'xmas') {
         effects.push({ kind: 'wave', x: e.x, r: 320, color: '#ffd84d', fill: '#e6fbff', t: 0, life: 0.8 }, { kind: 'snow', x: e.x, t: 0, life: 1.5 }, { kind: 'text', text: unitOf(e.id).shout + '！', color: '#ffe68a', x: e.x, y: GROUND - 165, size: 42, t: 0, life: 1.1 });
@@ -1562,7 +1581,7 @@ function handleEvents() {
       if (e.reward && (e.side === -1 || duel && duel.kind === 'local')) effects.push({ kind: 'text', text: '+' + e.reward, x: e.x, y: GROUND - 90, size: 24, t: 0, life: 0.9 });
       if (e.id === 'mofudog') effects.push({ kind: 'text', text: 'いっぱい遊んで、すやすや…', color: '#ffe1c2', x: e.x - 60, y: GROUND - 170, size: 30, t: 0, life: 2.2 });
       Sound.play('defeat');
-      if (e.boss && bossOn && !b.fighters.some(f => f.def.boss)) { bossOn = false; shake = 14; Sound.playSong('battle'); }
+      if (e.boss && bossOn && !b.fighters.some(f => f.def.boss)) { bossOn = false; shake = 14; Sound.playSong(songNow()); }
     } else if (e.type === 'god') {
       const G = godNow(), box = view.getBoundingClientRect(), p = $('godPic').getBoundingClientRect(), from = camX + (p.left + p.width * 0.85 - box.left) / scale, top = (p.top + p.height * 0.4 - box.top - offY) / scale;
       if (!calm.matches) effects.push({ kind: 'flash', t: 0, life: 0.45 });
@@ -1592,7 +1611,7 @@ function handleEvents() {
       if (e.boss) {
         effects.push({ kind: 'text', fixed: true, text: e.name + 'があらわれた！', y: 190, size: Math.min(50, viewW / 16), t: 0, life: 2 });
         shake = 10; Sound.play('alarm');
-        if (!bossOn) { bossOn = true; if (!paused) Sound.playSong('boss'); }
+        if (!bossOn) { bossOn = true; if (!paused) Sound.playSong(songNow()); }
       }
     } else if (e.type === 'teacher') {
       if (e.state === 'warn') { effects.push({ kind: 'text', fixed: true, text: '先生が ふりむきそう…', color: '#ffe07a', y: 150, size: Math.min(36, viewW / 16), t: 0, life: 1.8 }); Sound.play('warn'); }
@@ -1602,7 +1621,7 @@ function handleEvents() {
     } else if (e.type === 'alarm') {
       effects.push({ kind: 'text', fixed: true, text: e.boss ? 'ボスがあらわれた！' : 'よごれ軍団の反撃！', y: 190, size: Math.min(54, viewW / 13), t: 0, life: 2 });
       shake = 10; Sound.play('alarm');
-      if (e.boss) { bossOn = true; Sound.playSong('boss'); }
+      if (e.boss) { bossOn = true; Sound.playSong(songNow()); }
     } else if (duel && ['win', 'lose', 'draw'].includes(e.type)) endDuel(e.type);
     else if (e.type === 'win' || e.type === 'lose') endBattle(e.type === 'win');
     else if (e.type === 'summon' && isStar(unitOf(e.id))) {
