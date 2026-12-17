@@ -239,7 +239,7 @@ function skyLead(k) {
   } else if (k === 'tapedg') {
     const u = unitOf('nijitape'), has = save.owned.includes(u.id);
     box.append(icon(u.id, has ? formOf(u.id) : 0), text);
-    text.innerHTML = `<b>机の引き出しのおくに、色がない世界が！ 白と黒だけのテープ台が、とじこめられている。</b><br>むずかしさ★5。${TAPEDG.length}ステージすべてクリアすると、伝説レア「${u.name}」が仲間になる（ガチャには出ない）。<br>はじめてプレイヤーが作ったキャラ。遠くからセロハンテープをのばして、敵をぐるぐる巻きにする。ランドセルカッターより少し強い。${has ? '<br><b>仲間になっている！</b>' : ''}`;
+    text.innerHTML = `<b>机の引き出しのおくに、色がない世界が！ 白と黒だけのテープ台が、とじこめられている。</b><br>むずかしさ★5。${TAPEDG.length}ステージすべてクリアすると、伝説レア「${u.name}」が仲間になる（ガチャには出ない）。<br>はじめてプレイヤーが作ったキャラ。基地から動かずに、戦場のずっと先までセロハンテープをのばして、敵をぐるぐる巻きにする。戦場にいるときに、もう一度カードを押すと、テープを全部出しきって、いちばん体力の多い敵に${bigNum(u.blast)}ダメージ！（テープ台はいなくなる）${has ? '<br><b>仲間になっている！</b>' : ''}`;
   } else {
     box.append(icon(save.godForm === 1 ? 'hanranxmas' : 'hakaixmas'), text);
     text.innerHTML = `<b>クリスマスのイベント！ うばわれたプレゼントを取りかえそう。</b><br>${HOLY.length}ステージをすべてクリアすると、破壊の神の「${GOD.skin}」がもらえる。${hasGod() ? '' : `（破壊の神は、ステージ${GOD.stage}のクリアで仲間になる）`}`;
@@ -849,8 +849,8 @@ function startBattle(i, event, from) {
     const u = unitOf(id), d = defOf(u), b = button('', () => battle && !paused && pressCard(u), 'card' + (isStar(u) ? ' lim' : ''));
     b.title = u.note;
     b.append(icon(id, formOf(id)));
-    b.insertAdjacentHTML('beforeend', `<span>${isLimited(u) ? nameOf(u).split(' ')[1] : nameOf(u)}</span><div class="cardAff">${cardTags(d.strong, 'とくい')}${cardTags(d.guard, 'ガード', 'hollow')}</div><strong>${u.cost}</strong><kbd>${k + 1}</kbd><div class="cool"></div>${u.blast ? '<em class="blastMark">爆発！</em>' : ''}`);
-    if (u.blast) b.title += `\n戦場にいるときに、もう一度押すと大爆発（周りの敵に${bigNum(u.blast)}ダメージ。自分はやられる）`;
+    b.insertAdjacentHTML('beforeend', `<span>${isLimited(u) ? nameOf(u).split(' ')[1] : nameOf(u)}</span><div class="cardAff">${cardTags(d.strong, 'とくい')}${cardTags(d.guard, 'ガード', 'hollow')}</div><strong>${u.cost}</strong><kbd>${k + 1}</kbd><div class="cool"></div>${u.blast ? `<em class="blastMark">${u.blastLabel || '爆発！'}</em>` : ''}`);
+    if (u.blast) b.title += '\n戦場にいるときに、' + (u.blastText || `もう一度押すと大爆発（周りの敵に${bigNum(u.blast)}ダメージ。自分はやられる）`);
     return { u, b, cool: b.querySelector('.cool') };
   });
   $('cards').replaceChildren(...cards.map(c => c.b));
@@ -1386,12 +1386,12 @@ function drawEffects(dt) {
     } else if (e.kind === 'flash') {                    // 画面全体が光る
       g.globalAlpha = (1 - p) * 0.5; g.fillStyle = e.color || '#f3e6ff'; g.fillRect(camX - 40, -600, viewW + 80, 1600);
     } else if (e.kind === 'tape') {                     // のびるセロハンテープ。テープ台から敵まで、すきとおった帯（色はつけない）
-      const y = GROUND - 62, k = e.side, end = e.from + (e.x - e.from) * Math.min(1, p * 3), a = p < 0.6 ? 1 : (1 - p) / 0.4;
+      const y = GROUND - 62 + (e.dy || 0), k = e.side, end = e.from + (e.x - e.from) * Math.min(1, p * 3), a = p < 0.6 ? 1 : (1 - p) / 0.4;
       g.globalAlpha = a * 0.8; line(g, [[e.from + k * 30, y], [end, y]], '#ffffff', 16);
       g.globalAlpha = a * 0.7; for (const d of [-8, 8]) line(g, [[e.from + k * 30, y + d], [end, y + d]], '#8a8a8a', 1.6);
     } else if (e.kind === 'wrap') {                     // ぐるぐる巻き。敵のまわりに、白いテープの輪が巻きつく
-      g.globalAlpha = Math.min(1, (1 - p) * 2) * 0.9; const n = Math.min(4, 1 + Math.floor(p * 8));
-      for (let i = 0; i < n; i++) { g.beginPath(); g.ellipse(e.x, GROUND - 30 - i * 18, 34, 9, -0.15, 0, 7); g.strokeStyle = '#7a7a7a'; g.lineWidth = 8; g.stroke(); g.strokeStyle = '#ffffff'; g.lineWidth = 5; g.stroke(); }
+      g.globalAlpha = Math.min(1, (1 - p) * 2) * 0.9; const sc = e.size || 1, n = Math.min(e.rings || 4, 1 + Math.floor(p * 8));
+      for (let i = 0; i < n; i++) { g.beginPath(); g.ellipse(e.x, GROUND - (30 + i * 18) * sc, 34 * sc, 9 * sc, -0.15, 0, 7); g.strokeStyle = '#7a7a7a'; g.lineWidth = 8; g.stroke(); g.strokeStyle = '#ffffff'; g.lineWidth = 5; g.stroke(); }
     } else if (e.kind === 'cone') {                     // フラッシュライトの光。タブレットから敵へ広がる
       const y = GROUND - 70, k = e.side, w = 30 + Math.abs(e.x - e.from) * 0.32;
       g.globalAlpha = (1 - p) * 0.55; poly(g, [[e.from + k * 18, y - 8], [e.x + k * 30, y - w], [e.x + k * 30, y + w * 0.7], [e.from + k * 18, y + 8]], '#f4feff');
@@ -1518,7 +1518,11 @@ function handleEvents() {
       if (fx === 'cutter') effects.push({ kind: 'slash', x: e.x, y, t: 0, life: 0.4 }, { kind: 'slash', x: e.x + 70, y: y - 20, t: 0, life: 0.45 }, { kind: 'slash', x: e.x - 50, y: y - 10, t: 0, life: 0.35 });
       else if (fx === 'slash') effects.push({ kind: 'slash', x: e.x, y, t: 0, life: 0.3 });
       else if (fx === 'flash') effects.push({ kind: 'cone', side: e.side, from: e.from, x: e.x, t: 0, life: 0.35 });
-      else if (fx === 'tape') effects.push({ kind: 'tape', side: e.side, from: e.from, x: e.x, t: 0, life: 0.5 }, { kind: 'wrap', x: e.x, t: 0, life: 0.9 });
+      else if (fx === 'tape') {                          // 基地からテープをのばし、当たった敵をひとりずつぐるぐる巻きに
+        const xs = e.xs && e.xs.length ? e.xs : [e.x], far = xs.reduce((a, x) => (x - a) * e.side > 0 ? x : a, xs[0]), spots = [];
+        for (const x of xs) if (!spots.some(s => Math.abs(s - x) < 40)) spots.push(x);
+        effects.push({ kind: 'tape', side: e.side, from: e.from, x: far, t: 0, life: 0.6 }, ...spots.slice(0, 8).map(x => ({ kind: 'wrap', x, t: 0, life: 0.9 })));
+      }
       else if (fx && !['night', 'xmas', 'magic', 'ryu', 'flame'].includes(fx) || ['stapler', 'sticky', 'lead', 'fountain'].includes(e.id)) effects.push({ kind: fx === 'beam' ? 'beam' : 'shot', side: e.side, from: e.from, x: e.x, y, t: 0, life: 0.14 });
       effects.push({ kind: 'spark', x: e.x, y, r: e.big || e.crit ? 52 : 26, color: e.side === 1 ? '#fff1a8' : '#ffb09c', t: 0, life: 0.28 });
       if (e.crit) effects.push({ kind: 'text', text: '大当たり！', color: '#d7ee3f', x: e.x, y: GROUND - 120, size: 30, t: 0, life: 0.8 });
@@ -1591,6 +1595,13 @@ function handleEvents() {
       effects.push({ kind: 'text', fixed: true, text: `${G.rebel ? '反逆の雷！' : '粉砕！'} ${e.xs.length > 1 ? `敵${e.xs.length}体に ` : ''}${bigNum(e.damage)}ダメージ！`, color: G.rebel ? '#ffb35c' : '#ffe14a', y: Math.max(200, ($('god').getBoundingClientRect().bottom - box.top - offY) / scale + 48), size: Math.min(46, (viewW - 210) / (G.rebel ? 18.5 : 15)), t: 0, life: 1.5 });
       $('god').classList.remove('cast'); void $('god').offsetWidth; $('god').classList.add('cast');
       shake = 16; Sound.play('boom'); Sound.play('crit');
+    } else if (e.type === 'blast' && (unitOf(e.id) || {}).fx === 'tape') {   // テープ台：テープを全部出しきって、いちばん体力の多い敵をぐるぐる巻きに
+      const to = e.xs && e.xs.length ? e.xs[0] : e.x, foe = ENEMIES[e.target];
+      if (!calm.matches) effects.push({ kind: 'flash', color: '#ffffff', t: 0, life: 0.5 });
+      for (const dy of [-56, -28, 0, 28]) effects.push({ kind: 'tape', side: 1, from: e.x, x: to, dy, t: 0, life: 1.1 });
+      effects.push({ kind: 'wrap', x: to, size: foe && foe.boss ? 2.2 : 1.4, rings: 7, t: 0, life: 1.6 }, { kind: 'spark', x: to, y: GROUND - 80, r: 170, color: '#ffffff', t: 0, life: 0.8 },
+        { kind: 'text', fixed: true, text: `テープ全部出しきり！ ${foe ? foe.name + 'に ' : ''}${bigNum(e.damage)}ダメージ！`, color: '#f2f2f2', y: 170, size: Math.min(44, viewW / 18), t: 0, life: 2 });
+      shake = 18; Sound.play('boom'); Sound.play('crit');
     } else if (e.type === 'blast') {                    // デジタル！タブレットの大爆発
       if (!calm.matches) effects.push({ kind: 'flash', color: '#e6fbff', t: 0, life: 0.6 });
       effects.push({ kind: 'wave', x: e.x, r: e.r * 1.25, color: '#5fe8ff', fill: '#ffffff', t: 0, life: 1 }, { kind: 'wave', x: e.x, r: e.r * 0.8, color: '#ffe14a', t: 0, life: 0.8 },

@@ -86,13 +86,16 @@ const UNITS = [
   { id: 'hoshiochi', name: '流星の文鎮 ホシオチ', evo: '流星の大文鎮 ホシオチ', cost: 2500, hp: 15000, atk: 1200, range: 170, speed: 30, interval: 3, windup: 0.6, kb: 0, cd: 80, drawer: 6, months: [2, 5, 8, 11], area: true, push: 0.6, bossKill: 1.5, fx: 'boom', shout: '星おとし', note: '空から落ちてきた石の文鎮。一歩も引かず、すべての属性の攻撃を半分に受ける。' },
 
   /* コースのごほうびの限定キャラ：ガチャには出ない。course のコース（digital.js）を全部クリアすると仲間になる。
-     戦場にいるときに、もう一度カードを押すと自爆する（blast：周りの敵へのダメージ、blastR：とどく広さ。engine.js の detonate） */
+     戦場にいるときに、もう一度カードを押すと自爆する（blast：周りの敵へのダメージ、blastR：とどく広さ。engine.js の detonate）
+     blastOne：そのとき、いちばん体力の多い敵1体だけに当てる / blastLabel・blastText：カードに出す字と説明 */
   { id: 'tablet', name: 'デジタル！タブレット', evo: '超デジタル！タブレット', cost: 2200, hp: 3200, atk: 1800, range: 350, speed: 50, interval: 2.6, windup: 0.4, kb: 2, cd: 60, drawer: 6, course: 'digi', area: true, fx: 'flash', shout: 'フラッシュライト', blast: 6e6, blastR: 320,
     note: 'デジタルの世界から来たタブレット。カメラのフラッシュライトで、遠くの敵をまとめて照らす。戦場にいるときに、もう一度カードを押すと大爆発！ 周りの敵に600万ダメージ。そのかわり、自分はやられてしまう。' },
   /* プレイヤーが考えた伝説レア。「色がない世界の文房具の世界へ」（tape.js）を5ステージともクリアすると仲間になる。ガチャには出ない。
      ランドセルカッターより少し強い（どの姿でも、体力と攻撃がおよそ1.1倍）。遠くからだけ攻撃する */
-  { id: 'nijitape', name: '巻け！みんなで力をあわせて！', evo: '超巻け！みんなで力をあわせて！', cost: 2500, hp: 1925, atk: 3300, range: 420, speed: 70, interval: 2, windup: 0.35, kb: 2, cd: 60, drawer: 7, course: 'tapedg', area: true, stop: 1, lastCut: 5, fx: 'tape', shout: 'セロハンテープ・ぐるぐる巻き',
-    note: 'はじめてプレイヤーが作ったキャラ。色がない世界から来た、にこにこ顔のテープ台。セロハンテープを遠くまでのばして、敵をぐるぐる巻きにしてやっつける。近よらずに、遠くからだけ攻撃する。' },
+  { id: 'nijitape', name: '巻け！みんなで力をあわせて！', evo: '超巻け！みんなで力をあわせて！', cost: 2500, hp: 1925, atk: 3300, range: 960, speed: 0, interval: 2, windup: 0.35, kb: 2, cd: 60, drawer: 7, course: 'tapedg', area: true, stop: 1, lastCut: 5, fx: 'tape', shout: 'セロハンテープ・ぐるぐる巻き',
+    blast: 1e7, blastR: 99999, blastOne: true, blastLabel: '出しきり！', blastText: 'もう一度押すと、テープを全部出しきる（いちばん体力の多い敵1体に1000万ダメージ。テープ台はいなくなる）',
+    note: 'はじめてプレイヤーが作ったキャラ。色がない世界から来た、にこにこ顔のテープ台。基地から動かずに、セロハンテープを戦場のずっと先までのばして、敵をぐるぐる巻きにしてやっつける。戦場にいるときに、もう一度カードを押すと、テープを全部出しきって、いちばん体力の多い敵に1000万ダメージ！ そのかわり、テープ台はいなくなる。' },
+  /* range 960：基地からでも戦場のほとんどにとどくが、相手の砦にはとどかない（いちばんせまい戦場や2人対戦でも、第三形態の +40 まで足して、砦の手前で止まる） */
 
   /* 秘伝：ガチャからは出ない。超スーパー激ムズコースを7つともクリアすると仲間になる、いちばん強い文具 */
   { id: 'sumiryu', name: '秘伝の巻物 スミリュウ', evo: '秘伝奥義の巻物 スミリュウ', cost: 5000, hp: 1e9, atk: 100000, range: 420, speed: 60, interval: 2.5, windup: 0.6, kb: 0, cd: 150, drawer: 8, area: true, crit: 0.3, revive: true, lastCut: 1, fx: 'ryu', near: 170, summon: { id: 'miniryu', every: 10, max: 6, hp: 0.02, atk: 0.06 }, shout: '秘伝・墨龍破', note: '古い巻物に封じられていた、墨の龍。遠くの敵は紫の魔法陣で、近くの敵は紫のほのおで消し飛ばす。10秒ごとに、ちっちゃい竜の手下を呼ぶ。' },

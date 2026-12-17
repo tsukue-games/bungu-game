@@ -76,14 +76,17 @@ class Battle {
     return f;
   }
   /* 自爆：いちばん前の1体が爆発して、まわり（blastR）の敵全員に blast のダメージ。砦には当たらない。
-     爆発した文具はやられる（復活もしない）。爆発しなかったら false */
+     爆発した文具はやられる（復活もしない）。爆発しなかったら false
+     blastOne の文具は、そのとき いちばん体力の多い敵1体だけに当てる（敵がいなければ、何もしないで false） */
   detonate(def) {
     const f = this.blaster(def);
     if (!f) return false;
-    const foes = this.fighters.filter(o => o.side === -1 && o.hp > 0 && Math.abs(o.x - f.x) <= def.blastR);
+    let foes = this.fighters.filter(o => o.side === -1 && o.hp > 0 && Math.abs(o.x - f.x) <= def.blastR);
+    if (def.blastOne) { if (!foes.length) return false; foes = [foes.reduce((a, o) => o.hp > a.hp ? o : a)]; }
+    const xs = foes.slice(0, 16).map(o => Math.round(o.x)), target = def.blastOne ? foes[0].def.id : null;
     for (const o of foes) this.damage(o, def.blast);
     f.hp = 0; f.revived = true;
-    this.events.push({ type: 'blast', x: f.x, id: def.id, n: foes.length, damage: def.blast, r: def.blastR });
+    this.events.push({ type: 'blast', x: f.x, id: def.id, n: foes.length, damage: def.blast, r: def.blastR, xs, target });
     return true;
   }
   canUpgradeNote() {
@@ -420,7 +423,7 @@ class Battle {
     if (d.heal) for (const o of this.fighters) if (o.side === f.side && Math.abs(o.x - f.x) <= d.range) this.heal(o, d.heal);
     const at = hit.length ? hit[0].x : f.x + f.side * d.range;
     const ev = { type: 'hit', x: at, from: f.x, side: f.side, id: d.id, big: d.atk >= 80, crit, bonus, guard };
-    if (d.fx === 'magic' || d.fx === 'ryu') ev.xs = hit.slice(0, 16).map(o => Math.round(o.x));   // 魔法陣やほのおを出す場所（当たった敵ひとりずつ）
+    if (d.fx === 'magic' || d.fx === 'ryu' || d.fx === 'tape') ev.xs = hit.slice(0, 16).map(o => Math.round(o.x));   // 魔法陣やほのおを出す場所（当たった敵ひとりずつ）
     if (d.fx === 'ryu' || d.fx === 'flame') ev.who = f.id;   // 火をはいた龍（画面では、その口から火を出す）
     this.events.push(ev);
   }
