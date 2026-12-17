@@ -239,7 +239,7 @@ function skyLead(k) {
   } else if (k === 'tapedg') {
     const u = unitOf('nijitape'), has = save.owned.includes(u.id);
     box.append(icon(u.id, has ? formOf(u.id) : 0), text);
-    text.innerHTML = `<b>机の引き出しのおくに、色がない世界が！ 白と黒だけのテープ台が、とじこめられている。</b><br>むずかしさ★5。${TAPEDG.length}ステージすべてクリアすると、伝説レア「${u.name}」が仲間になる（ガチャには出ない）。<br>はじめてプレイヤーが作ったキャラ。基地から動かずに、戦場のずっと先までセロハンテープをのばして、敵をぐるぐる巻きにする。戦場にいるときに、もう一度カードを押すと、テープを全部出しきって、いちばん体力の多い敵に${bigNum(u.blast)}ダメージ！（テープ台はいなくなる）${has ? '<br><b>仲間になっている！</b>' : ''}`;
+    text.innerHTML = `<b>机の引き出しのおくに、色がない世界が！ 白と黒だけのテープ台が、とじこめられている。</b><br>むずかしさ★5。${TAPEDG.length}ステージすべてクリアすると、伝説レア「${u.name}」が仲間になる（ガチャには出ない）。<br>はじめてプレイヤーが作ったキャラ。基地から動かずに、戦場のずっと先までセロハンテープをのばして、敵をぐるぐる巻きにする。基地で足ぶみしているあいだは、一歩ごとに仲間の体力を${u.stepHeal}回復する。戦場にいるときに、もう一度カードを押すと、テープを全部出しきって、いちばん体力の多い敵に${bigNum(u.blast)}ダメージ！（テープ台はいなくなる）${has ? '<br><b>仲間になっている！</b>' : ''}`;
   } else {
     box.append(icon(save.godForm === 1 ? 'hanranxmas' : 'hakaixmas'), text);
     text.innerHTML = `<b>クリスマスのイベント！ うばわれたプレゼントを取りかえそう。</b><br>${HOLY.length}ステージをすべてクリアすると、破壊の神の「${GOD.skin}」がもらえる。${hasGod() ? '' : `（破壊の神は、ステージ${GOD.stage}のクリアで仲間になる）`}`;
@@ -392,6 +392,8 @@ function abilityText(u) {
   if (u.lastCut) a.push(`最後のボスを${u.lastCut}発で倒す`);
   if (u.stretch) a.push('刃をのばして遠くも切る');
   if (u.summon) a.push(`${u.summon.every}秒ごとに竜の手下を呼ぶ`);
+  if (u.stepHeal) a.push(`足ぶみで仲間を${u.stepHeal}ずつ回復`);
+  if (u.blastOne) a.push(`いちばん強い敵に${bigNum(u.blast)}ダメージ`);
   return a.join('・');
 }
 function toggleTeam(id) {
@@ -1566,6 +1568,8 @@ function handleEvents() {
       effects.push({ kind: 'blade', side: e.side, from: e.from, x: e.x, t: 0, life: 0.6 }, { kind: 'slash', x: e.x, y: GROUND - 60, t: 0, life: 0.35 });
       if (!effects.some(x => x.text === 'のびろ！カッター！' && x.t < 1.5)) effects.push({ kind: 'text', text: 'のびろ！カッター！', color: '#bfe9ff', x: (e.from + e.x) / 2, y: GROUND - 150, size: 30, t: 0, life: 0.9 });
       shake = Math.max(shake, 6); Sound.play('crit');
+    } else if (e.type === 'stepheal') {                 // テープ台の足ぶみで、仲間の体力が回復した
+      for (const x of e.xs) if (!effects.some(o => o.step && Math.abs(o.x - x) < 30 && o.t < 0.35)) effects.push({ kind: 'text', step: true, text: '+' + e.amount, color: '#9df0a8', x, y: GROUND - 105, size: 18, t: 0, life: 0.6 });
     } else if (e.type === 'minion') {                   // スミリュウが、ちび墨龍を呼んだ
       effects.push({ kind: 'circle', x: e.x + e.side * 12, r: 48, t: 0, life: 0.8 }, { kind: 'text', text: 'ちび墨龍、しゅつげん！', color: '#d3c6ff', x: e.x, y: GROUND - 190, size: 24, t: 0, life: 1.1 });
       Sound.play('note');

@@ -352,6 +352,7 @@ class Battle {
       return;
     }
     f.state = 'walk';
+    if (f.def.stepHeal) this.stepHeal(f, dt);
     let speed = f.def.speed;
     if (f.raged) speed *= f.def.rage.haste;
     if (f.slow > 0) speed *= 0.5;
@@ -444,6 +445,19 @@ class Battle {
       if ((o.x - far) * f.side > 0) far = o.x;
     }
     this.events.push({ type: 'stretch', from: f.x, x: far, side: f.side, id: d.id, n: hit.length });
+  }
+
+  /* 足ぶみで仲間を回復する（def.stepHeal）。歩いている（足ぶみしている）あいだ、stepEvery 秒の一歩ごとに、
+     range の中にいる仲間の体力を stepHeal ずつ回復する。自分は回復しない */
+  stepHeal(f, dt) {
+    const d = f.def;
+    f.step = (f.step || 0) + dt;
+    while (f.step >= d.stepEvery) {
+      f.step -= d.stepEvery;
+      const xs = [];
+      for (const o of this.fighters) if (o !== f && o.side === f.side && o.hp > 0 && o.hp < o.maxHp && Math.abs(o.x - f.x) <= d.range) { o.hp = Math.min(o.maxHp, o.hp + d.stepHeal); if (xs.length < 8) xs.push(Math.round(o.x)); }
+      if (xs.length) this.events.push({ type: 'stepheal', x: f.x, xs, amount: d.stepHeal });
+    }
   }
 
   /* 手下を呼ぶ（def.summon）。every 秒ごとに1体。同じ文具が呼んだ手下は、同時に max 体まで */
