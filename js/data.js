@@ -721,6 +721,7 @@ const RULES = {
   goldAgain: 0.5,                            // ストーリーのボスをもう一度倒したとき、金のメダルが出る確率
   teacherWarn: 2.5, teacherLook: 3,          // 先生：ふりむく何秒前に知らせるか・何秒見ているか
   drawerCostL: 1000,                         // 限定確定ガチャのシールの数
+  stickerCut: 5,                             // 図かんの旅と授業中ストーリーでもらえるシールを、この数で割る（端数は切り上げ。2回目からは、さらに3で割る）
   maxUpgrade: 10,                            // 設備の最大Lv
   sniperEvery: 7, sniperAtk: 0.9,            // スナイパーが撃つ間隔(秒)と、ぶんちんとくらべた威力
   itemCd: 6, itemTime: 15, itemMax: 99,      // アイテムの再使用秒数・効く秒数・持てる数

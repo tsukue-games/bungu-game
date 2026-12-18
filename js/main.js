@@ -343,7 +343,8 @@ function teamBox(s) {
   box.append(el('h3', '', '出撃メンバーの属性'), el('p', 'note', 'ここに出ない属性はうすく表示。★は専用効果'), ...memberRows(s), button('属性表を見る', openTypes));
   return box;
 }
-const stickerFor = (i, from) => from === 'super' ? SUPER[i].reward : Math.ceil(ROUTES[from].stages[i].reward / (i < save[ROUTES[from].key] ? 3 : 1)) * save.foe * stickerBonus();
+const stickerCut = from => from === 'main' || from === 'story' ? RULES.stickerCut : 1;   // 図かんの旅と授業中だけ、シールを減らす
+const stickerFor = (i, from) => from === 'super' ? SUPER[i].reward : Math.ceil(ROUTES[from].stages[i].reward / stickerCut(from) / (i < save[ROUTES[from].key] ? 3 : 1)) * save.foe * stickerBonus();
 
 /* ---------- 属性表 ---------- */
 let pausedForTypes = false;
