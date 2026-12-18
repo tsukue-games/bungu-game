@@ -550,7 +550,9 @@ function openDrawer(owned, levels, rnd, opt) {
   const pool = r => UNITS.filter(u => (r === 1 ? !u.drawer && !u.event && owned.includes(u.id) : u.drawer === r) && !u.course && (!u.months || limited.includes(u.id)) && ok(u));   // course：コースのごほうびの文具は出ない
   // その種類がぜんぶ最大Lvなら、近い上の種類、次に下の種類から出す
   // 虹色のひきだしは、伝説レアが全員最大Lvなら限定から（限定が全員最大なら伝説レアから）
-  const order = rainbow ? [rank, 13 - rank, 4, 3, 2, 1] : [rank, ...[2, 3, 4].filter(r => r > rank), ...[4, 3, 2, 1].filter(r => r < rank), 6];
+  // そのひきだしのいちばん上の種類より上からは出さない（銅で、ふつうとレアが全部最大Lvでも、激レアは出ない）
+  const top = Math.max(...Object.keys(rate));
+  const order = rainbow ? [rank, 13 - rank, 4, 3, 2, 1] : [rank, ...[2, 3, 4].filter(r => r > rank), ...[4, 3, 2, 1].filter(r => r < rank), 6].filter(r => r === rank || r <= top);
   let list = [];
   for (const r of order) if (!list.length) list = pool(r);
   if (!list.length) return null;                     // すべて最大Lv

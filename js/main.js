@@ -582,7 +582,7 @@ function pull(times, least, only) {
     p.lv = levelOf(p.unit.id);
     prizes.push(p);
   }
-  if (!prizes.length) { $('pullNote').textContent = 'すべての文具が最大レベルです。引き出しは空っぽ！'; return; }
+  if (!prizes.length) { $('pullNote').textContent = `${only ? 'この限定キャラ' : G.name + 'から出る文具'}は、すべて最大レベルです。引き出しは空っぽ！`; return; }
   if (rb) save.rainbow -= cost; else save.stickers -= cost;
   save.pulls += prizes.length;
   store();                                            // 演出の前に保存。途中で閉じても結果は残る

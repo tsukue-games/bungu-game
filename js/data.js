@@ -102,7 +102,7 @@ const UNITS = [
   { id: 'sumiryu', name: '秘伝の巻物 スミリュウ', evo: '秘伝奥義の巻物 スミリュウ', cost: 5000, hp: 1e9, atk: 100000, range: 420, speed: 60, interval: 2.5, windup: 0.6, kb: 0, cd: 150, drawer: 8, area: true, crit: 0.3, revive: true, lastCut: 1, fx: 'ryu', near: 170, summon: { id: 'miniryu', every: 10, max: 6, hp: 0.02, atk: 0.06 }, shout: '秘伝・墨龍破', note: '古い巻物に封じられていた、墨の龍。遠くの敵は紫の魔法陣で、近くの敵は紫のほのおで消し飛ばす。10秒ごとに、ちっちゃい竜の手下を呼ぶ。' },
   /* 季節限定の伝説レア：months の月（と、season の季節イベントを全員に開いている間）だけ、ほかの伝説レアと同じ確率で出る */
   { id: 'santafude', name: '聖夜爆走！サンタふでばこ！', evo: '超聖夜爆走！サンタふでばこ！', cost: 3000, hp: 1e6, atk: 5000, range: 320, speed: 95, interval: 2.4, windup: 0.5, kb: 1, cd: 80, drawer: 7, months: [12], season: 'xmas', area: true, stop: 1.5, heal: 0.2, coin: 3, lastCut: 5, fx: 'xmas', shout: 'メリークリスマス', note: 'えんぴつトナカイが引く、ものさしのそりで夜空をかける。星と雪をまいて敵をまとめて止め、味方には元気のプレゼントを配る。' },
-  /* 伝説レア：どのひきだしからも、1体ごとに10万回に1回だけ出る。
+  /* 伝説レア：銀と金のひきだしから、1体ごとに10万回に1回だけ出る（銅からは出ない）。
      randcut は攻撃が、monokeshi は体力が、けたちがい。monokeshi の攻撃は「けしごむ番」と同じ */
   { id: 'monokeshi', name: '絶対防壁！モノ消しゴム！', evo: '超絶対防壁！モノ消しゴム！', cost: 3500, hp: 5e8, atk: 6, range: 60, speed: 42, interval: 1.2, windup: 0.3, kb: 0, cd: 90, drawer: 7, note: 'けたちがいの体力で、すべてのよごれをせき止める伝説の壁。一歩も後ずさりしない。攻撃は「けしごむ番」と同じ。' },
   { id: 'randcut', name: '特攻！ランドセルカッター！', evo: '大特攻！ランドセルカッター！', cost: 2400, hp: 1750, atk: 3000, range: 150, speed: 150, interval: 2, windup: 0.3, kb: 2, cd: 60, drawer: 7, area: true, lastCut: 5, fx: 'cutter', stretch: { reach: 420, every: 3, rate: 0.6 }, shout: 'ランドセルカッター', note: '背中のランドセルから、光る刃を広げて飛びこむ伝説の文具。進みながら、カッターの刃をぐーんとのばして、遠くの敵もまとめて切る。はじめの体力は黄金えんぴつ王と同じ。進化を重ねて、第十形態まで強くなる。' },
@@ -760,7 +760,7 @@ function eventStage(ev, d) {
    cost:1回のシール / cost10:10連のシール / sure:10連で必ず1つ出るレア度
    rate:出やすさ(%) 1=ふつう 2=レア 3=激レア 4=超激レア 6=限定 7=伝説レア（合計は100。0.002% は、2体それぞれが10万回に1回。秘伝レアはガチャには出ない） */
 const GACHAS = [
-  { id: 'copper', name: '銅のひきだし', cost: 10,  cost10: 90,  sure: 2, rate: { 1: 73.698, 2: 20, 3: 5, 4: 1, 6: 0.3, 7: 0.002 }, note: 'シールが少なくても引ける。今いる文具のレベル上げにも。' },
+  { id: 'copper', name: '銅のひきだし', cost: 10,  cost10: 90,  sure: 2, rate: { 1: 80, 2: 20 }, note: 'ふつうとレアだけが出る。シールが少なくても引ける。今いる文具のレベル上げにも。' },   // 銅は、ふつうとレアだけ（激レア・超激レア・限定・伝説レアは出ない）
   { id: 'silver', name: '銀のひきだし', cost: 30,  cost10: 270, sure: 3, rate: { 2: 70.998, 3: 25, 4: 3, 6: 1, 7: 0.002 }, note: 'レア以上しか出ない。仲間を増やしたいときに。' },
   { id: 'gold',   name: '金のひきだし', cost: 100, cost10: 900, sure: 4, rate: { 3: 86.998, 4: 10, 6: 3, 7: 0.002 }, note: '激レア以上しか出ない。超激レアや限定をねらうなら、ここ。' },
   // 虹色チケットで引く。限定と伝説レアだけ（季節に関係なく全員）。秘伝レアは出ない。イベントの割引や確率アップはない
@@ -787,7 +787,7 @@ function gachaRates(gacha, event, legends = UNITS.filter(u => u.drawer === 7 && 
   if (gacha.rainbow) return { ...gacha.rate };              // 虹色のひきだしは、いつも同じ確率
   const rate = { ...gacha.rate }, low = Math.min(...Object.keys(rate));
   for (const k in (event && event.up) || {}) if (rate[k]) { const add = rate[k] * (event.up[k] - 1); rate[k] += add; rate[low] -= add; }
-  const more = LEGEND * legends - rate[7]; rate[7] += more; rate[low] -= more;
+  if (rate[7]) { const more = LEGEND * legends - rate[7]; rate[7] += more; rate[low] -= more; }   // 伝説レアが出ないひきだし（銅）には足さない
   return rate;
 }
 
