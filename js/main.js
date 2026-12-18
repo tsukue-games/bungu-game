@@ -553,9 +553,6 @@ function renderDrawer() {
     $('btnPull1').disabled = pulling || save.rainbow < G.cost; $('btnPull10').disabled = pulling || save.rainbow < G.cost10;
   }
   $('limited').replaceChildren(...limitedNow().sort((a, b) => b.drawer - a.drawer).map(limitedCard));
-  $('btnPullS').textContent = `超激レア以上確定（シール${RULES.drawerCostS}枚）`;
-  $('btnPullS').disabled = pulling || save.stickers < RULES.drawerCostS;
-  $('btnPullS').hidden = !!G.rainbow;                  // 虹色のひきだしは、チケットだけ。シールで引くボタンは出さない
   $('pullNote').textContent = G.rainbow ? `あなたの虹色チケット：${save.rainbow}枚。このひきだしは虹色チケットだけで引けます（シールでは引けません）。チケットは運営からだけもらえます。限定と伝説レアは、季節に関係なく全員が出ます（秘伝レアは出ません）。` : `10連は、${RANK[G.sure]}以上が1つ必ず出ます。シールはステージのごほうびで集まります（課金はありません）。`;
   $('rates').innerHTML = [7, 6, 4, 3, 2, 1].filter(r => rate[r]).map(r => `<tr><td><strong>${RANK[r]}</strong></td><td>${Number(rate[r].toFixed(3))}%${r === 7 && !G.rainbow ? '（1体ごとに10万回に1回）' : ''}${r !== 7 && rate[r] > G.rate[r] ? ' <b class="upMark">アップ中</b>' : ''}</td><td>${r === 1 ? 'ステージで仲間になった文具' : someNames(r === 6 ? (G.rainbow ? UNITS : limitedNow()).filter(isLimited) : r === 7 ? (G.rainbow ? UNITS.filter(u => u.drawer === 7) : legendsNow()) : UNITS.filter(u => u.drawer === r))}</td></tr>`).join('');
 }
@@ -572,7 +569,7 @@ function pull(times, least, only) {
   if (pulling) return;
   const G = GACHAS[gachaNo], e = gachaEventNow(), ten = times === 10;
   const rb = !!G.rainbow && !only && !least;          // 虹色チケットで引く
-  const cost = rb ? (ten ? G.cost10 : G.cost) : only ? RULES.drawerCostL : least ? RULES.drawerCostS : ten ? price10(G) : isFree() ? 0 : G.cost;
+  const cost = rb ? (ten ? G.cost10 : G.cost) : only ? RULES.drawerCostL : ten ? price10(G) : isFree() ? 0 : G.cost;
   if ((rb ? save.rainbow : save.stickers) < cost) return;
   const prizes = [], count = ten ? (rb ? 10 : times10()) : times;
   const opt = rb ? { rate: gachaRates(G), limited: UNITS.filter(u => u.months).map(u => u.id), rainbow: true }
@@ -611,7 +608,6 @@ function pull(times, least, only) {
 }
 $('btnPull1').onclick = () => pull(1);
 $('btnPull10').onclick = () => pull(10);
-$('btnPullS').onclick = () => pull(1, 4);
 
 /* ---------- セーブ画面 ----------
    ふだんは自動セーブ。ここでは3つの枠への保存と、ファイルへの書き出しができる */
