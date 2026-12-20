@@ -851,6 +851,14 @@ for (const id in THIRD_ATK) {
   u.third.atk = THIRD_ATK[id] / top; u.third.bigHp = true;
   u.third.gains.unshift(`攻撃が${bigNum(THIRD_ATK[id])}になる`, `体力が${RULES.thirdBonus}倍`);
 }
+/* ヨトバリ・極：体力をうんと少なく（Lv10で YOTO_HP）、攻撃をランドセルカッターの同じ姿（第三形態「伝説神」）と同じにする。
+   遠く（射程420）からの範囲攻撃はそのまま。近づかれたら、すぐやられる */
+const YOTO_HP = 100;
+{
+  const u = UNITS.find(x => x.id === 'yotobari'), cut = UNITS.find(x => x.id === 'randcut').third, top = powerOf(RULES.maxLevel, true);
+  u.third.hp = YOTO_HP / top; u.third.atk = cut.atk; u.third.bigHp = true;
+  u.third.gains.unshift(`攻撃が${bigNum(cut.atk * top)}になる（ランドセルカッターの「${cut.name}」と同じ）`, `体力は${YOTO_HP}しかない（近づかれたら、すぐやられる）`);
+}
 /* 手下：文具が戦場で呼ぶ仲間（summon）。ガチャにも、ずかんにも、編成にも出ない。
    体力と攻撃は、呼んだ文具の今の値から決まる（summon.hp・summon.atk の倍率） */
 const MINIONS = {
