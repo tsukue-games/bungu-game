@@ -10,7 +10,8 @@ class Battle {
     this.up = Object.assign({ rate: 0, cook: 0, note: 0, weight: 0 }, opts && opts.up);
     this.foe = (opts && opts.foe) || 1;
     this.bossHp = (opts && opts.bossHp) || 1;
-    this.foeMag = stage.mag * this.foe * (stage.late || 1);   // late：未来編から先のステージで、敵をさらに強くする倍率（data.js の LATE）
+    this.easy = stage.easy || 1;              // easy：第1章・第2章の敵と砦を弱くする倍率（data.js の EASY）
+    this.foeMag = stage.mag * this.foe * (stage.late || 1) * this.easy;   // late：未来編から先のステージで、敵をさらに強くする倍率（data.js の LATE）
     this.itemCd = 0;
     this.godCd = 0;                           // 「破壊の神」に次に頼めるまでの秒数
     this.robot = null;                        // 自動そうさ { on, team, t }
@@ -29,7 +30,7 @@ class Battle {
     this.idea = RULES.startIdea;
     this.noteLv = 0;
     this.playerHp = this.playerMax = RULES.playerHp + RULES.playerHpPerStage * (stageNo || 0);
-    this.enemyHp = this.enemyMax = Math.round(stage.baseHp * this.foe);
+    this.enemyHp = this.enemyMax = Math.round(stage.baseHp * this.foe * this.easy);
     this.fighters = [];
     this.cooldown = {};                       // 味方ごとの「次に呼べるまで」の残り秒
     this.lamp = { x: 300, goal: 300 };

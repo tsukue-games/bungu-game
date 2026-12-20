@@ -17,6 +17,7 @@ const newSave = () => ({ cleared: 0, stickers: 0, levels: {}, owned: [], team: [
   godForm: 0, godSkin: false,                          // 破壊の神の姿（1=反乱した破壊神）と、クリスマスの衣装を着ているか
   wait: 0,                                             // 前の版で、章のボスを倒して止まっていたステージ（boss.js の openWaiting が開く）
   giftNo: 0,                                           // 最後に受け取った贈り物の番号（boss.js）
+  firstGift: false,                                    // はじめての勝負のごほうび（シール）を、もう受け取ったか
   forms: {},                                           // 第四形態より先に進んだ文具の、姿の番号（3=第四形態）
   story: 0, medals: 0, gold: 0, third: [],             // 授業中ストーリーの進み・進化メダル・第三形態の文具
   up: Object.fromEntries(Object.keys(UPGRADES).map(k => [k, 0])),
@@ -48,6 +49,8 @@ function cleanSave(raw) {
   // 敵の強さは、もう選べない（全員「むずかしい」。RULES.hardFoe）。前に選んでいた倍率は使わない
   s.allEvents = raw.allEvents === true;
   if (GACHA_EVENTS.some(e => e.id === raw.gachaEvent)) s.gachaEvent = raw.gachaEvent;
+  // はじめての勝負のごほうび：この版より前から遊んでいる人（何か進んでいる人）は、もう勝負をしたので、もらわない
+  s.firstGift = raw.firstGift === true || !!(s.cleared || s.stickers || s.pulls || s.story || s.sup || s.rebel || s.holy || s.digi || s.tapedg);
   return s;
 }
 /* ステージで仲間になる文具を加え、編成の空きをうめる */
@@ -907,9 +910,10 @@ function paintGod() {
 }
 paintGod();
 
+let popExtra = '';                                     // 次の結果の画面に書き足す文（はじめての勝負のごほうび）
 function popup(title, text, buttons) {
   $('popTitle').textContent = title;
-  $('popText').textContent = text;
+  $('popText').textContent = text + popExtra; popExtra = '';
   $('popBtns').replaceChildren(...buttons.map(([label, fn], i) => button(label, fn, i ? '' : 'primary')));
   $('pop').hidden = false;
   $('popBtns').firstChild.focus();
@@ -930,10 +934,14 @@ function endBattle(win) {
   Sound.stopMusic(); Sound.play(win ? 'win' : 'lose');
   $('btnPause').disabled = $('btnAdmin').disabled = true;
   const home = ['作戦ノートへ', () => show('prep')];
+  if (!save.firstGift) {   // はじめての勝負が終わったら（勝っても負けても）、1回だけシールをもらえる
+    save.firstGift = true; save.stickers += RULES.firstGift; store();
+    popExtra = `\nはじめての勝負のごほうび：シール${RULES.firstGift}枚！`;
+  }
   if (!win) {
-    const got = 2;
+    const got = playing === 'super' ? 0 : 2;   // 超スーパー激ムズコースでは、負けてもシールはもらえない
     save.stickers += got; store();
-    popup('ペン立てが倒された…', `${battle.stage.tip}\n参加賞：シール${got}枚`, [['もう一度', retry], home]);
+    popup('ペン立てが倒された…', `${battle.stage.tip}\n${got ? `参加賞：シール${got}枚` : '激ムズコースでは、負けたときのシールはもらえない。'}`, [['もう一度', retry], home]);
     return;
   }
   if (eventNow) return endEvent();
