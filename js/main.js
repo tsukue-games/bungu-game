@@ -21,6 +21,7 @@ const newSave = () => ({ cleared: 0, stickers: 0, levels: {}, owned: [], team: [
   forms: {},                                           // 第四形態より先に進んだ文具の、姿の番号（3=第四形態）
   story: 0, medals: 0, gold: 0, third: [],             // 授業中ストーリーの進み・進化メダル・第三形態の文具
   up: Object.fromEntries(Object.keys(UPGRADES).map(k => [k, 0])),
+  balls: Object.fromEntries(Object.keys(UPGRADES).map(k => [k, 0])),   // 設備ボールのガチャで出た、まだ使っていないボールの数
   items: Object.fromEntries(ITEMS.map(i => [i.id, 1])) });   // アイテムは最初に1つずつもらえる
 function readSave(key) { try { return JSON.parse(localStorage.getItem(key)); } catch (e) { return null; } }
 function writeSave(key, data) { try { localStorage.setItem(key, JSON.stringify(data)); return true; } catch (e) { return false; } }
@@ -44,7 +45,7 @@ function cleanSave(raw) {
   s.story = num(raw.story, STORY.length); s.medals = num(raw.medals, 99999); s.gold = num(raw.gold, 99999);
   s.third = ids(raw.third).filter(id => s.owned.includes(id) && (s.levels[id] || 1) >= RULES.thirdLevel);
   for (const id of s.third) { const f = num((raw.forms || {})[id], maxForm(unitOf(id))); if (f > 2) s.forms[id] = f; }
-  for (const k in UPGRADES) s.up[k] = num((raw.up || {})[k], RULES.maxUpgrade);
+  for (const k in UPGRADES) { s.up[k] = num((raw.up || {})[k], RULES.ballMax); s.balls[k] = num((raw.balls || {})[k], 9999); }
   if (raw.items) for (const i of ITEMS) if (i.id in raw.items) s.items[i.id] = num(raw.items[i.id], RULES.itemMax);   // 新しく増えたアイテムは1つもらえる
   // 敵の強さは、もう選べない（全員「むずかしい」。RULES.hardFoe）。前に選んでいた倍率は使わない
   s.allEvents = raw.allEvents === true;
@@ -493,21 +494,70 @@ function unitRow(u) {
 /* ---------- 設備とアイテム ---------- */
 const percent = n => Math.round(n * 100) + '%';
 function upgradeText(k, lv) {
-  const u = UPGRADES[k];
-  if (k === 'cook') return `待ち時間 −${percent(u.step * lv)}`;
-  if (k === 'rate') return `たまる速さ ＋${percent(u.step * lv)}`;
-  return `${k === 'note' ? '上限' : '威力'} ＋${percent(u.step * lv)}・${k === 'note' ? '値段' : '待ち時間'} −${percent(u.sub * lv)}`;
+  const u = UPGRADES[k], p = upPower(lv);   // Lv11から先（ボールで上げたぶん）は、半分だけ効く
+  if (k === 'cook') return `待ち時間 −${percent(u.step * p)}`;
+  if (k === 'rate') return `たまる速さ ＋${percent(u.step * p)}`;
+  return `${k === 'note' ? '上限' : '威力'} ＋${percent(u.step * p)}・${k === 'note' ? '値段' : '待ち時間'} −${percent(u.sub * p)}`;
 }
+/* 設備ボールの絵（CSS でかく丸いボール）。k は UPGRADES の名前 */
+function ballEl(k, cls = '') {
+  const b = el('i', 'ball ' + cls), [a, c] = UPGRADES[k].color;
+  b.style.setProperty('--a', a); b.style.setProperty('--b', c); b.title = UPGRADES[k].ball;
+  return b;
+}
+/* まだボールが要る設備（Lv とボールの数を足しても、ボールの最大Lvにとどかない設備）。ガチャからは、これのボールだけが出る */
+const ballKinds = () => Object.keys(UPGRADES).filter(k => save.up[k] + save.balls[k] < RULES.ballMax);
+let ballPulling = false;
+/* 設備ボールのガチャを n 回引く。まだ要る設備のボールが、同じ確率で出る */
+function pullBalls(n) {
+  const cost = n === 10 ? RULES.ballCost10 : RULES.ballCost;
+  if (ballPulling || save.stickers < cost || !ballKinds().length) return;
+  const got = [];
+  for (let i = 0; i < n; i++) {
+    const kinds = ballKinds();
+    if (!kinds.length) break;
+    const k = kinds[Math.floor(Math.random() * kinds.length)];
+    save.balls[k]++; got.push(k);
+  }
+  save.stickers -= cost;
+  store();                                            // 演出の前に保存
+  ballPulling = true; Sound.play('drawer');
+  $('stickers').textContent = save.stickers; $('ballPulled').replaceChildren();
+  renderShop();
+  $('ballMachine').classList.remove('spin'); void $('ballMachine').offsetWidth; $('ballMachine').classList.add('spin');
+  setTimeout(() => {
+    ballPulling = false;
+    $('ballPulled').replaceChildren(...got.map((k, i) => { const d = el('div', 'ballPrize'); d.style.animationDelay = i * 0.08 + 's'; d.append(ballEl(k, 'big'), el('span', '', UPGRADES[k].ball)); return d; }));
+    Sound.play('note'); renderShop();
+  }, 700);
+}
+$('btnBall1').onclick = () => pullBalls(1);
+$('btnBall10').onclick = () => pullBalls(10);
 function renderShop() {
+  const kinds = ballKinds();
+  if (!$('ballMachine').children.length) $('ballMachine').append(...Object.keys(UPGRADES).map(k => ballEl(k)));
+  $('ballNote').innerHTML = `設備ごとに色のちがう、丸いボールが出る。ボール1つで、その設備のLvが1上がる。シールで上げられるのはLv${RULES.maxUpgrade}までだけど、ボールならLv${RULES.maxUpgrade}からでも上げられる（Lv${RULES.ballMax}まで。Lv${RULES.maxUpgrade + 1}から先は、1Lvで半分だけ強くなる）。<br>${kinds.length ? `出るボール：${kinds.map(k => UPGRADES[k].ball).join('・')}（どれも同じ確率）` : `すべての設備が、もっているボールでLv${RULES.ballMax}まで上がる。もう引かなくていい！`}`;
+  $('btnBall1').innerHTML = `1回引く（シール${RULES.ballCost}枚）`; $('btnBall10').innerHTML = `10連で引く（シール${RULES.ballCost10}枚）`;
+  $('btnBall1').disabled = ballPulling || !kinds.length || save.stickers < RULES.ballCost;
+  $('btnBall10').disabled = ballPulling || !kinds.length || save.stickers < RULES.ballCost10;
   $('upList').replaceChildren(...Object.keys(UPGRADES).map(k => {
-    const u = UPGRADES[k], lv = save.up[k], max = lv >= RULES.maxUpgrade, row = el('div', 'good');
-    row.append(el('div', '', `<strong>${u.name}　Lv${lv}</strong><p>${u.note}<br>いま：${upgradeText(k, lv)}${max ? '' : `<br>次：${upgradeText(k, lv + 1)}`}</p>`));
-    const b = button(max ? 'Lv最大' : `Lvを上げる<br>シール${upgradeCost(lv)}枚`, () => {
+    const u = UPGRADES[k], lv = save.up[k], max = lv >= RULES.maxUpgrade, top = lv >= RULES.ballMax, n = save.balls[k], row = el('div', 'good');
+    const info = el('div', '', `<strong>${u.name}　Lv${lv}</strong><p>${u.note}<br>いま：${upgradeText(k, lv)}${top ? '' : `<br>次：${upgradeText(k, lv + 1)}`}</p>`);
+    const have = el('p', 'balls'); have.append(ballEl(k), `${u.ball}：${n}こ`); info.append(have);
+    row.append(info);
+    const b = button(max ? `シールはLv${RULES.maxUpgrade}まで` : `Lvを上げる<br>シール${upgradeCost(lv)}枚`, () => {
       save.stickers -= upgradeCost(lv); save.up[k]++;
       store(); Sound.play('note'); renderPrep();
     });
     b.disabled = max || save.stickers < upgradeCost(lv);
-    row.append(b);
+    const ball = button(top ? 'Lv最大' : `ボールで上げる<br>${u.ball} 1こ`, () => {
+      if (save.balls[k] < 1 || save.up[k] >= RULES.ballMax) return;
+      save.balls[k]--; save.up[k]++;
+      store(); Sound.play('note'); renderPrep();
+    }, 'useBall');
+    ball.disabled = top || n < 1;
+    const acts = el('div', 'upBtns'); acts.append(b, ball);
+    row.append(acts);
     return row;
   }));
   $('itemList').replaceChildren(...ITEMS.map(i => {
@@ -758,7 +808,7 @@ function markFoe() {
 }
 $('adminItems').onclick = () => adminDo('アイテムを10個ずつもらいました', () => ITEMS.forEach(i => { save.items[i.id] = Math.min(RULES.itemMax, save.items[i.id] + 10); }));
 $('adminEvents').onclick = () => adminDo(save.allEvents ? 'イベントと限定ガチャを、今月のものだけに戻しました' : '全イベントと全限定ガチャを開きました', () => { save.allEvents = !save.allEvents; pickedEvent = null; });
-$('adminUps').onclick = () => adminDo('設備をすべて最大レベルにしました', () => { for (const k in UPGRADES) save.up[k] = RULES.maxUpgrade; });
+$('adminUps').onclick = () => adminDo(`設備をすべて最大レベル（ボールで上げられるLv${RULES.ballMax}）にしました`, () => { for (const k in UPGRADES) save.up[k] = RULES.ballMax; });
 document.querySelectorAll('[data-gift]').forEach(b => b.onclick = () => adminDo('シールを' + b.dataset.gift + '枚もらいました', () => { save.stickers += Number(b.dataset.gift); }));
 $('adminStages').onclick = () => adminDo('全ステージを開きました（授業中ストーリー・神への反逆編・聖夜の破壊神も）', () => { save.cleared = STAGES.length; save.story = STORY.length; save.rebel = REBEL.length; save.holy = HOLY.length; save.wait = 0; });
 /* 選んだ場所をクリアにする。冒険はステージを選んで、そこまで。季節のイベントは難しさを選ぶ（限定の文具が仲間になる） */

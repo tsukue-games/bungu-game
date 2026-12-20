@@ -8,7 +8,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="文具戦線">
 <title>つくえの文具戦線</title>
-<link rel="stylesheet" href="css/game.css?v=84">
+<link rel="stylesheet" href="css/game.css?v=85">
 </head>
 <body>
 
@@ -72,7 +72,17 @@
   </div>
 
   <div id="tab-shop" class="sheet" hidden>
-    <div><h2>机の設備 <small>どの戦闘でもずっと効きます</small></h2><div id="upList"></div></div>
+    <div><h2>机の設備 <small>どの戦闘でもずっと効きます</small></h2>
+      <div class="ballBox">
+        <div class="ballMachine" id="ballMachine" aria-hidden="true"></div>
+        <div>
+          <strong>設備ボールのガチャ</strong>
+          <p id="ballNote" class="note"></p>
+          <div class="row left"><button id="btnBall1" class="primary"></button><button id="btnBall10" class="primary"></button></div>
+        </div>
+        <div id="ballPulled" aria-live="polite"></div>
+      </div>
+      <div id="upList"></div></div>
     <div><h2>戦闘用アイテム <small>戦闘中に使うと1つ減ります</small></h2><div id="itemList"></div></div>
   </div>
 
@@ -285,22 +295,22 @@
 </dialog>
 <p id="notice" role="status" hidden></p>
 
-<script src="js/data.js?v=84"></script>
-<script src="js/engine.js?v=84"></script>
-<script src="js/versus.js?v=84"></script>
-<script src="js/sprites.js?v=84"></script>
-<script src="js/crowd.js?v=84"></script>
-<script src="js/sound.js?v=84"></script>
-<script src="js/story.js?v=84"></script>
-<script src="js/super.js?v=84"></script>
-<script src="js/rebel.js?v=84"></script>
-<script src="js/digital.js?v=84"></script>
-  <script src="js/tape.js?v=84"></script>
-<script src="js/main.js?v=84"></script>
-<script src="js/evolve.js?v=84"></script>
-<script src="js/duel.js?v=84"></script>
-<script src="js/boss.js?v=84"></script>
-<script src="js/feedback.js?v=84"></script>
-<script src="js/account.js?v=84"></script>
+<script src="js/data.js?v=85"></script>
+<script src="js/engine.js?v=85"></script>
+<script src="js/versus.js?v=85"></script>
+<script src="js/sprites.js?v=85"></script>
+<script src="js/crowd.js?v=85"></script>
+<script src="js/sound.js?v=85"></script>
+<script src="js/story.js?v=85"></script>
+<script src="js/super.js?v=85"></script>
+<script src="js/rebel.js?v=85"></script>
+<script src="js/digital.js?v=85"></script>
+  <script src="js/tape.js?v=85"></script>
+<script src="js/main.js?v=85"></script>
+<script src="js/evolve.js?v=85"></script>
+<script src="js/duel.js?v=85"></script>
+<script src="js/boss.js?v=85"></script>
+<script src="js/feedback.js?v=85"></script>
+<script src="js/account.js?v=85"></script>
 </body>
 </html>

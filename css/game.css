@@ -205,6 +205,30 @@ button:disabled { cursor: default; opacity: .55; }
 .good button { font-size: 13px; padding: 6px; line-height: 1.4; }
 .good canvas, #items canvas { background: #a9cfc0; border-radius: 6px; }
 .good canvas { width: 60px; height: 60px; }
+/* 設備ボール：丸いボール（--a 明るい色 / --b こい色）と、ボールのガチャ */
+.ball { --a: #fff; --b: #888; display: inline-block; width: 20px; height: 20px; border-radius: 50%; flex: none; vertical-align: -4px;
+  background: radial-gradient(circle at 34% 30%, #fff 0 9%, var(--a) 24%, var(--b) 78%, color-mix(in srgb, var(--b) 70%, #000) 100%);
+  box-shadow: 0 0 0 2px var(--ink), 0 2px 0 2px var(--ink); }
+.ball.big { width: 48px; height: 48px; box-shadow: 0 0 0 3px var(--ink), 0 4px 0 3px var(--ink); }
+.ballBox { display: grid; grid-template-columns: 112px minmax(0, 1fr); gap: 4px 16px; align-items: center; padding: 12px; margin: 8px 0 6px; border: 3px solid var(--ink); border-radius: 8px; background: #fff7dc; }
+.ballBox strong { font-size: 16px; }
+.ballBox .note { font-size: 13px; color: var(--dim); line-height: 1.55; }
+.ballBox .row.left { margin: 10px 0 2px; gap: 8px; flex-wrap: wrap; }
+.ballBox .row button { font-size: 13px; padding: 7px 10px; }
+.ballMachine { width: 104px; height: 104px; border-radius: 50%; border: 4px solid var(--ink); background: radial-gradient(circle at 35% 30%, #ffffffcc, #d8f0ff88 60%, #b7d8ec); display: grid; grid-template-columns: 1fr 1fr; place-items: center; padding: 16px; }
+.ballMachine .ball { width: 28px; height: 28px; }
+.ballMachine.spin { animation: rattle .5s; }
+.ballMachine.spin .ball { animation: tumble .7s both; }
+.ballMachine.spin .ball:nth-child(2) { animation-delay: .05s; } .ballMachine.spin .ball:nth-child(3) { animation-delay: .1s; } .ballMachine.spin .ball:nth-child(4) { animation-delay: .15s; }
+@keyframes tumble { 30% { transform: translate(8px, -12px) rotate(120deg); } 60% { transform: translate(-8px, 6px) rotate(240deg); } }
+#ballPulled { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 10px; }
+#ballPulled:empty { display: none; }
+.ballPrize { display: flex; flex-direction: column; align-items: center; gap: 6px; width: 86px; font-size: 12px; text-align: center; line-height: 1.3; animation: popin .35s both; }
+@media (prefers-reduced-motion: reduce) { .ballMachine.spin, .ballMachine.spin .ball, .ballPrize { animation: none !important; } }
+.good p.balls { display: flex; align-items: center; gap: 8px; margin-top: 6px; color: var(--ink); font-weight: 700; }
+.upBtns { display: flex; flex-direction: column; gap: 6px; }
+.upBtns .useBall:not(:disabled) { background: #e9f3ff; }
+.upBtns .useBall:hover:not(:disabled) { background: #d4e8ff; }
 #unitList h3 { grid-column: 1 / -1; font-size: 17px; margin-top: 18px; padding-bottom: 4px; border-bottom: 2px solid var(--ink); }
 #unitList h3 small { font-weight: 400; color: var(--dim); }
 .ultra { background: var(--red); color: #fff; } .ultra:hover:not(:disabled) { background: #c9402d; }
@@ -286,6 +310,8 @@ kbd { font: inherit; font-size: 11px; font-weight: 400; color: var(--dim); }
 @media (max-width: 760px) {
   #buffs { top: auto; bottom: 34px; right: auto; left: 8px; font-size: 13px; }
   #tab-shop { grid-template-columns: minmax(0, 1fr); gap: 22px; }
+  .ballBox { grid-template-columns: 72px minmax(0, 1fr); gap: 4px 12px; padding: 10px; }
+  .ballMachine { width: 72px; height: 72px; padding: 10px; border-width: 3px; } .ballMachine .ball { width: 20px; height: 20px; }
   .prepHead nav button { font-size: 13px; padding: 8px 2px; white-space: normal; line-height: 1.25; }
 }
 @media (max-height: 460px) {

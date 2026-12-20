@@ -8,6 +8,7 @@ class Battle {
   /* opts.up:設備のLv / opts.foe:敵を強くする倍率（むずかしい） / opts.bossHp:ボスの体力の倍率 */
   constructor(stage, levels, stageNo, opts) {
     this.up = Object.assign({ rate: 0, cook: 0, note: 0, weight: 0 }, opts && opts.up);
+    for (const k in this.up) this.up[k] = upPower(this.up[k]);   // ボールで上げたLv11から先は、半分だけ効く（data.js の upPower）
     this.foe = (opts && opts.foe) || 1;
     this.bossHp = (opts && opts.bossHp) || 1;
     this.easy = stage.easy || 1;              // easy：第1章・第2章の敵と砦を弱くする倍率（data.js の EASY）

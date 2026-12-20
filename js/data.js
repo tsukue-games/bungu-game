@@ -678,14 +678,19 @@ for (const n in EASY) STAGES[n - 1].easy = EASY[n];
 STAGES.forEach((s, i) => { if (i % 5 === 4) { const c = Math.floor(i / 5); s.king = { hp: 1.5 + c * 0.12, atk: 1.15 + c * 0.03 }; } });
 addGuests(STAGES, 5, '0001000000' + '6040042280' + '0000000000' + '0000020210' + '1052020440' + '0000001020' + '2330000010');   // ボスの強さの段（ステージ1から10こずつ）
 
-/* 机の設備：シールで強くでき、どの戦闘でもずっと効く。step は1Lvごとの伸び */
+/* 机の設備：シールで強くでき、どの戦闘でもずっと効く。step は1Lvごとの伸び
+   ball：設備ボールのガチャから出る、その設備専用の丸いボールの名前と色（明るい色, こい色）。
+   ボール1つで、その設備のLvが1上がる。シールで上げられるのは RULES.maxUpgrade まで、ボールなら RULES.ballMax まで */
 const UPGRADES = {
-  rate:   { name: 'ひらめきの速さ', step: 0.08, note: 'お金にあたる「ひらめき」が、たまる速さ' },
-  cook:   { name: '生産の速さ',     step: 0.05, note: '文具をもう一度呼べるまでの待ち時間' },
-  note:   { name: 'ノート',         step: 0.15, sub: 0.04, note: 'ひらめきの上限と、戦闘中のノートの値段' },
-  weight: { name: 'ぶんちん',       step: 0.25, sub: 0.04, note: 'ぶんちんの威力と、使えるまでの待ち時間' }
+  rate:   { name: 'ひらめきの速さ', step: 0.08, note: 'お金にあたる「ひらめき」が、たまる速さ', ball: 'ひらめきボール', color: ['#fff1a8', '#e0a400'] },
+  cook:   { name: '生産の速さ',     step: 0.05, note: '文具をもう一度呼べるまでの待ち時間', ball: '生産ボール', color: ['#c4f2cc', '#2f9a52'] },
+  note:   { name: 'ノート',         step: 0.15, sub: 0.04, note: 'ひらめきの上限と、戦闘中のノートの値段', ball: 'ノートボール', color: ['#cfe3ff', '#2f66c4'] },
+  weight: { name: 'ぶんちん',       step: 0.25, sub: 0.04, note: 'ぶんちんの威力と、使えるまでの待ち時間', ball: 'ぶんちんボール', color: ['#e6d4ff', '#7342c0'] }
 };
 const upgradeCost = lv => 5 * (lv + 1);
+/* 設備の効き目に使うLv。シールで上げられる最大（Lv10）より上の、ボールで上げたぶんは、1Lvにつき RULES.ballStep だけ効く
+  （そのままだと、生産の速さLv20で待ち時間が0になってしまうため） */
+const upPower = lv => Math.min(lv, RULES.maxUpgrade) + Math.max(0, lv - RULES.maxUpgrade) * RULES.ballStep;
 
 /* 戦闘用アイテム：シールで買い、戦闘中に使うと1つ減る */
 const ITEMS = [
@@ -728,7 +733,9 @@ const RULES = {
   drawerCostL: 1000,                         // 限定確定ガチャのシールの数
   stickerCut: 5,                             // 図かんの旅と授業中ストーリーでもらえるシールを、この数で割る（端数は切り上げ。2回目からは、さらに3で割る）
   firstGift: 10,                             // はじめての勝負が終わったとき（勝っても負けても）、1回だけもらえるシール
-  maxUpgrade: 10,                            // 設備の最大Lv
+  maxUpgrade: 10,                            // 設備をシールで上げられる最大Lv
+  ballMax: 20, ballStep: 0.5,                // 設備ボールで上げられる最大Lv。Lv11から先は、1Lvにつきこの割合だけ効く
+  ballCost: 20, ballCost10: 180,             // 設備ボールのガチャ：1回と10連のシール
   sniperEvery: 7, sniperAtk: 0.9,            // スナイパーが撃つ間隔(秒)と、ぶんちんとくらべた威力
   itemCd: 6, itemTime: 15, itemMax: 99,      // アイテムの再使用秒数・効く秒数・持てる数
   pickRate: 0.7,                             // 属性ピックアップ中、超激レアがその属性の文具になる確率
@@ -866,4 +873,4 @@ function bigNum(n) {
   return text;
 }
 
-if (typeof module !== 'undefined') module.exports = { addGuests, GUEST_POW, ALL, makeThird, THIRD, THIRD_COST, thirdCost, GACHAS, GACHA_EVENTS, gachaEventOn, pickTypeOn, gachaRates, SPECIAL, SPECIAL_TEXT, EVENTS, EVENT_LEVELS, eventStage, TYPES, matches, UNITS, ENEMIES, CHAPTERS, STAGES, RULES, RANK, UPGRADES, upgradeCost, ITEMS, FOE_MODES, powerOf, levelCost, MORE_FORMS, FORM_STICKERS, maxForm, formDef, formName, formLabel, formCost, bigNum, THIRD_HP, THIRD_ATK, MINIONS };
+if (typeof module !== 'undefined') module.exports = { addGuests, GUEST_POW, ALL, makeThird, THIRD, THIRD_COST, thirdCost, GACHAS, GACHA_EVENTS, gachaEventOn, pickTypeOn, gachaRates, SPECIAL, SPECIAL_TEXT, EVENTS, EVENT_LEVELS, eventStage, TYPES, matches, UNITS, ENEMIES, CHAPTERS, STAGES, RULES, RANK, UPGRADES, upgradeCost, upPower, ITEMS, FOE_MODES, powerOf, levelCost, MORE_FORMS, FORM_STICKERS, maxForm, formDef, formName, formLabel, formCost, bigNum, THIRD_HP, THIRD_ATK, MINIONS };
