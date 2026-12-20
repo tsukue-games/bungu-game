@@ -696,7 +696,7 @@ const upPower = lv => Math.min(lv, RULES.maxUpgrade) + Math.max(0, lv - RULES.ma
 const ITEMS = [
   { id: 'candy',   name: 'ひらめきキャンディ', price: 5,  key: 'Z', note: 'ひらめきが、上限の半分だけ一気にたまる。' },
   { id: 'ticket',  name: 'とっきゅう券',       price: 6,  key: 'X', note: '待ち時間がすべて0になり、15秒間は生産が3倍速い。' },
-  { id: 'bandage', name: 'ばんそうこう',       price: 6,  key: 'C', note: '味方全員の体力を半分、ペン立てを3割回復する。' },
+  { id: 'bandage', name: 'ばんそうこう',       price: 6,  key: 'C', note: '味方全員の体力を半分、ペン立てを3割回復する。そのあと15秒間も、1秒ごとに少しずつ回復しつづける（だれもけがをしていなくても使える）。' },
   { id: 'fixtape', name: 'しゅうせいテープ',   price: 8,  key: 'V', note: 'すべての敵を5秒止める（ボスは2秒）。' },
   { id: 'horn',    name: 'おうえんメガホン',   price: 8,  key: 'B', note: '15秒間、味方の攻撃力が1.5倍になる。' },
   { id: 'computer', name: '文房具そうさコンピューター', price: 12, key: 'N', note: 'この戦いのあいだ、文具を呼ぶのもノートもぶんちんも、自動でやってくれる。もう一度押すと、止めたり動かしたりできる（減らない）。' },
@@ -738,6 +738,8 @@ const RULES = {
   ballCost: 20, ballCost10: 180,             // 設備ボールのガチャ：1回と10連のシール
   sniperEvery: 7, sniperAtk: 0.9,            // スナイパーが撃つ間隔(秒)と、ぶんちんとくらべた威力
   itemCd: 6, itemTime: 15, itemMax: 99,      // アイテムの再使用秒数・効く秒数・持てる数
+  bandageTick: 0.04, bandageBase: 0.01,      // ばんそうこうを使ったあと、1秒ごとに回復する割合（味方の体力・ペン立て）
+  speeds: [1, 2, 3, 4],                      // 戦闘の速さボタンで選べる倍速（押すたびに次へ。2人対戦はいつも1倍）
   pickRate: 0.7,                             // 属性ピックアップ中、超激レアがその属性の文具になる確率
   hardFoe: 2,                                // 敵の強さ「むずかしい」。全員の敵の体力・攻撃・砦の体力の倍率（2人対戦は別）
   bossHp: 2,                                 // ボスの体力は、さらにこの倍率

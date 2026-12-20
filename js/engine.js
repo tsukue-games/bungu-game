@@ -21,7 +21,8 @@ class Battle {
     this.teacher = stage.teacher ? { state: 'write', t: stage.teacher } : null;   // 授業中ストーリーの先生
     this.sniper = 0;                          // 次にスナイパーが撃つまでの秒数（0 は不在）
     this.team = (opts && opts.team) || [];
-    this.buff = { power: 0, cook: 0 };        // アイテムの効き目が残っている秒数
+    this.buff = { power: 0, cook: 0, heal: 0 };   // アイテムの効き目が残っている秒数
+    this.healT = 0;                           // ばんそうこう：次に少し回復するまでの秒数
     this.stage = stage;
     this.levels = levels || {};
     this.width = stage.width;
@@ -114,16 +115,16 @@ class Battle {
   /* アイテムを使う。使っても意味がない場面では false を返し、減らさない */
   useItem(id) {
     if (this.result || this.looking() || this.itemCd > 0) return false;
-    const mine = this.fighters.filter(f => f.side === 1), foes = this.fighters.filter(f => f.side === -1);
+    const foes = this.fighters.filter(f => f.side === -1);
     if (id === 'candy') {
       if (this.idea >= this.ideaMax()) return false;
       this.earn(this.ideaMax() / 2);
     } else if (id === 'ticket') {
       this.cooldown = {}; this.buff.cook = RULES.itemTime;
     } else if (id === 'bandage') {
-      if (this.playerHp >= this.playerMax && !mine.some(f => f.hp < f.maxHp)) return false;
-      for (const f of mine) this.heal(f, 0.5);
-      this.playerHp = Math.min(this.playerMax, this.playerHp + this.playerMax * 0.3);
+      // だれもけがをしていなくても使える（前は、何も起きずに使えなかった）。そのあと itemTime 秒、少しずつ回復しつづける
+      this.mend(0.5, 0.3);
+      this.buff.heal = RULES.itemTime; this.healT = 1;
     } else if (id === 'fixtape') {
       if (!foes.length) return false;
       for (const f of foes) f.stop = Math.max(f.stop, f.def.boss ? 2 : 5);
@@ -161,6 +162,11 @@ class Battle {
     f.hp = Math.min(f.maxHp, f.hp + f.maxHp * rate);
     this.events.push({ type: 'heal', x: f.x });
   }
+  /* 味方全員の体力を rate、ペン立てを base の割合だけ回復する（ばんそうこう） */
+  mend(rate, base) {
+    for (const f of this.fighters) if (f.side === 1) this.heal(f, rate);
+    this.playerHp = Math.min(this.playerMax, this.playerHp + this.playerMax * base);
+  }
   earn(n) { this.idea = Math.min(this.ideaMax(), this.idea + n); }
 
   /* 先生：黒板に書く → ふりむきそう → こちらを見る、のくり返し */
@@ -189,6 +195,7 @@ class Battle {
     const fast = this.buff.cook > 0 ? 3 : 1;
     for (const k in this.buff) this.buff[k] = Math.max(0, this.buff[k] - dt);
     for (const id in this.cooldown) this.cooldown[id] = Math.max(0, this.cooldown[id] - dt * fast);
+    if (this.buff.heal > 0 && (this.healT -= dt) <= 0) { this.healT = 1; this.mend(RULES.bandageTick, RULES.bandageBase); }   // ばんそうこう：1秒ごとに少し回復
 
     const gap = this.lamp.goal - this.lamp.x, step = RULES.lampSpeed * dt;
     this.lamp.x += Math.abs(gap) <= step ? gap : Math.sign(gap) * step;

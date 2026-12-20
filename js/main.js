@@ -1059,7 +1059,8 @@ $('btnReset').onclick = () => {
 $('btnPause').onclick = () => togglePause();
 $('btnNote').onclick = () => battle && !paused && me().upgradeNote();
 $('btnWeight').onclick = () => battle && !paused && me().dropWeight();
-$('btnSpeed').onclick = () => { speed = speed === 1 ? 2 : 1; $('btnSpeed').textContent = speed + '倍速'; };
+/* 押すたびに 1→2→3→4→1倍速（RULES.speeds）。2人対戦は、いつも1倍 */
+$('btnSpeed').onclick = () => { const S = RULES.speeds; speed = S[(S.indexOf(speed) + 1) % S.length]; $('btnSpeed').textContent = speed + '倍速'; };
 $('btnMute').onclick = () => { Sound.muted = !Sound.muted; $('btnMute').textContent = Sound.muted ? '音 オフ' : '音 オン'; };
 const musicBtns = document.querySelectorAll('.musicBtn');
 const labelMusic = () => musicBtns.forEach(b => b.textContent = Sound.musicOff ? '曲 オフ' : '曲 オン');
@@ -1739,7 +1740,7 @@ function updateHud() {
     x.b.disabled = !robot && (!n || b.itemCd > 0 || watched()) || !!b.result;
     x.cool.style.height = b.itemCd / RULES.itemCd * 100 + '%';
   }
-  $('buffs').textContent = [b.robot && (b.robot.on ? '自動そうさ中' : '自動そうさ 停止中'), b.sniper > 0 && 'スナイパー配置中', b.buff.power > 0 && `攻撃1.5倍 ${Math.ceil(b.buff.power)}秒`, b.buff.cook > 0 && `生産3倍 ${Math.ceil(b.buff.cook)}秒`].filter(Boolean).join('　');
+  $('buffs').textContent = [b.robot && (b.robot.on ? '自動そうさ中' : '自動そうさ 停止中'), b.sniper > 0 && 'スナイパー配置中', b.buff.power > 0 && `攻撃1.5倍 ${Math.ceil(b.buff.power)}秒`, b.buff.cook > 0 && `生産3倍 ${Math.ceil(b.buff.cook)}秒`, b.buff.heal > 0 && `回復中 ${Math.ceil(b.buff.heal)}秒`].filter(Boolean).join('　');
   if (b.time > 7) $('tip').style.opacity = 0;
   if (!$('god').hidden) {
     $('godLeft').textContent = 'のこり' + bigNum(save.stickers) + '枚';
